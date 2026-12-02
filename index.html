@@ -105,8 +105,11 @@ small{color:#64748b}
 .util-card .row{display:flex;justify-content:space-between;margin-top:10px;font-size:12px;opacity:.95}
 .vres{font-size:13px;margin:12px 0;padding:10px;border-radius:8px;background:#f1f5f9;text-align:left;line-height:1.6}
 .more-row td{text-align:center;background:#f8fafc}
+.lock-note{font-size:12px;color:#64748b;margin:0 0 12px;line-height:1.5}
 @media(max-width:768px){
   body{padding:10px;align-items:flex-start}
+  /* speed: once the dashboard is open the blurred background is hidden on phones (the heavy blur filter made scrolling slow) */
+  body.in-app .bg-blur{display:none}
   .container{padding:25px;margin:auto}
   #dashboardLayout{flex-direction:column;height:auto;min-height:calc(100dvh - 20px)}
   .sidebar{width:100%;border-bottom:1px solid #334155}
@@ -129,7 +132,7 @@ small{color:#64748b}
   <h2>Complete Your Profile</h2>
   <p style="font-size:13px;margin-bottom:15px;color:#64748b">All fields are compulsory (<span style="color:#ef4444">*</span>). They cannot be changed later.</p>
   <div class="input-group"><input type="text" id="profName" placeholder="Full Name *"></div>
-  <div class="input-group"><select id="profCategory" onchange="syncProfBranch()"><option value="">Select Category *</option></select></div>
+  <div class="input-group"><select id="profCategory" onchange="onProfCategory()"><option value="">Select Category *</option></select></div>
   <div class="input-group" id="profBranchGroup" style="display:none"><select id="profBranch"><option value="">Select Branch *</option></select></div>
   <div class="input-group"><input type="text" id="profBatch" placeholder="Batch (e.g. CSE-A) *"></div>
   <div class="input-group"><select id="profYear"><option value="">Target Year *</option></select></div>
@@ -154,6 +157,14 @@ small{color:#64748b}
     <button class="btn btn-success" onclick="run(this,()=>submitJoin('yes'))">Yes</button>
     <button class="btn btn-danger" onclick="run(this,()=>submitJoin('no'))">No</button>
   </div>
+</div></div>
+
+<!-- CATEGORY LOCK message (centre box) -->
+<div class="modal-overlay" id="lockModal" style="z-index:1600"><div class="modal-box">
+  <div style="font-size:48px;margin-bottom:8px">🔒</div>
+  <h2 style="color:#b91c1c;margin-bottom:12px">Category Locked</h2>
+  <p id="lockMsg" style="font-size:15px;color:#334155;line-height:1.7;margin-bottom:20px;white-space:pre-line"></p>
+  <button class="btn btn-primary" onclick="document.getElementById('lockModal').style.display='none'">OK</button>
 </div></div>
 
 <div class="modal-overlay" id="bookingSuccessModal"><div class="success-box">
@@ -400,20 +411,22 @@ small{color:#64748b}
             <div id="addUBranchGroup"><label>Branch</label><select id="addUBranch"><option value="">Select Branch</option></select></div>
             <div><label>Name (optional)</label><input type="text" id="addUName"></div>
           </div>
+          <p class="lock-note">🔒 The student can use <b>only</b> the category you enroll him in. To enroll an existing user in one more category, add the <b>same User ID + same phone</b> again with the other category.</p>
           <button class="btn btn-success" style="width:200px" onclick="run(this,addUserAdmin)">Add User</button>
         </div>
         <h3 style="margin-bottom:15px">Add Students to System (CSV)</h3>
-        <p style="font-size:13px;margin-bottom:10px;color:#64748b">Format: <b>User ID, Phone Number, Branch, Category (optional)</b> (each phone number must be unique; Branch can be empty if Category is given)</p>
+        <p style="font-size:13px;margin-bottom:10px;color:#64748b">Format: <b>User ID, Phone Number, Branch, Category (optional)</b> (each phone number must be unique; Branch can be empty if Category is given). Uploading the same User ID + phone again with a different Category adds that category to the user.</p>
         <input type="file" id="usersFile" accept=".csv" style="margin-bottom:15px;padding:10px;border:1px dashed #10b981;border-radius:8px;width:100%">
         <button class="btn btn-success" style="width:200px;margin-bottom:30px" onclick="run(this,()=>uploadCSV('usersFile','uploadUsers',loadUsersAdmin))">Upload Users</button>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px"><h4>Registered Users</h4>
-          <input type="text" id="searchUserAdmin" placeholder="Search User ID / Phone / Name..." oninput="lim.usr=PAGE;renderUsersAdminTable()" style="padding:8px;border:1px solid #ccc;border-radius:5px"></div>
+          <input type="text" id="searchUserAdmin" placeholder="Search User ID / Phone / Name..." oninput="debUsers()" style="padding:8px;border:1px solid #ccc;border-radius:5px"></div>
+        <p class="lock-note">Category column = enrolled categories (more than one separated by comma, e.g. <b>GATE, ESE</b>). Edit and press Save to change.</p>
         <div class="bulkbar">
           <span class="cnt" id="userSelCount">0 selected</span>
           <button class="btn btn-danger sm" style="padding:7px 12px" onclick="run(this,openBulkDelUsers)">🗑 Delete Selected Users</button>
           <small>Tick users for bulk delete, or use "Del" on a row for a single user.</small>
         </div>
-        <div class="table-container"><table><thead><tr><th style="width:30px"><input type="checkbox" id="selectAllUsers" onchange="toggleAllUsers(this)"></th><th>User ID</th><th>Phone</th><th>Branch</th><th>Name</th><th>Target Year</th><th>Category</th><th>Status</th><th>Action</th></tr></thead><tbody id="adminUsersBody"></tbody></table></div>
+        <div class="table-container"><table><thead><tr><th style="width:30px"><input type="checkbox" id="selectAllUsers" onchange="toggleAllUsers(this)"></th><th>User ID</th><th>Phone</th><th>Branch</th><th>Name</th><th>Target Year</th><th>Enrolled Category</th><th>Status</th><th>Action</th></tr></thead><tbody id="adminUsersBody"></tbody></table></div>
       </div></div>
 
       <!-- ===== SETTINGS ===== -->
@@ -428,6 +441,13 @@ small{color:#64748b}
           <button class="btn btn-success" style="width:200px" onclick="run(this,saveSettings)">Save Settings</button>
           <button class="btn btn-primary" style="width:200px" onclick="run(this,runReportNow)">📧 Send Report Now</button>
         </div>
+
+        <div style="margin-top:30px;padding-top:20px;border-top:1px solid #e2e8f0">
+          <h3 style="margin-bottom:5px">🔒 Category Lock</h3>
+          <p style="font-size:12px;color:#64748b;margin-bottom:12px"><b>Locked</b> (default): a student can complete profile and book only in the category you enrolled him in (Add Users). <b>Remove Lock</b>: any student can use that category. Changes apply instantly (no need to press Save Settings).</p>
+          <div class="table-container"><table><thead><tr><th>Category</th><th>Lock Status</th><th>Action</th></tr></thead><tbody id="catLockBody"></tbody></table></div>
+        </div>
+
         <div class="main-only" style="margin-top:30px;padding-top:20px;border-top:1px solid #e2e8f0">
           <h3 style="margin-bottom:5px">Co-Admins</h3>
           <p style="font-size:12px;color:#64748b;margin-bottom:12px">A co-admin logs in with their own phone number + security code and gets admin access (cannot manage co-admins or main admin credentials).</p>
@@ -445,7 +465,7 @@ small{color:#64748b}
       <div id="viewBook" class="view-section"><div class="card">
         <div id="telegramBanner" class="notice-banner">Join this GATE Pro Mentorship Telegram group link for further mentorship update: <a id="telegramLinkForm" href="#" target="_blank" rel="noopener">Click Here</a></div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px"><h3>Book Mentorship</h3><span id="chancesBadge" class="badge bg-booked" style="font-size:14px">… Left</span></div>
-        <div class="input-group"><label class="req">Category</label><select id="category" onchange="syncBookBranch();filterFaculty()"></select></div>
+        <div class="input-group"><label class="req">Category</label><select id="category" onchange="onBookCategory()"></select></div>
         <div class="input-group" id="branchGroup" style="display:none"><label class="req">Branch</label><select id="branch" onchange="filterFaculty()"></select></div>
         <div class="input-group"><label class="req">Faculty</label><select id="faculty" onchange="fetchSlots()"><option value="">Select Faculty</option></select></div>
         <div class="input-group"><label class="req">Date (DD/MM/YYYY)</label><select id="bookDate" onchange="fillTimes()"><option value="">Select Faculty first</option></select></div>
@@ -485,11 +505,28 @@ const PAGE = 200, lim = { book: PAGE, stu: PAGE, usr: PAGE };
 let gapDays = 10, linkBefore = 15, joinBid = '', tBook = 0, tStu = 0, tUsr = 0, tSlot = 0, masterAt = 0, masterP = null;
 const PRE = {};   // requests started in parallel with the session check on page reload
 
+// ---------- CATEGORY LOCK (student) ----------
+// enrolled = categories the admin enrolled this student in; unlocked = categories whose lock admin removed (open for everyone)
+let access = { enrolled: [], unlocked: [] };
+const hasCatIn = (list, c) => { const k = String(c || '').trim().toLowerCase(); return !!k && (list || []).some(x => String(x).trim().toLowerCase() === k); };
+const catOk = c => hasCatIn(access.enrolled, c) || hasCatIn(access.unlocked, c);
+const enrolledLine = () => access.enrolled.length ? '\n\nYour enrolled category: ' + access.enrolled.join(', ') : '';
+const lockText = () => (access.enrolled.length || access.unlocked.length)
+  ? 'You are not enrolled in this category. Please select your correct enrolled category.' + enrolledLine()
+  : 'No category is assigned to your account yet. Please contact admin.';
+const profLockText = () => (access.enrolled.length || access.unlocked.length)
+  ? 'Please select your enrolled category.' + enrolledLine()
+  : 'No category is assigned to your account yet. Please contact admin.';
+function showLock(msg) { $('lockMsg').innerText = msg; $('lockModal').style.display = 'flex'; }
+function setAccess(r) { if (r && r.enrolled) access = { enrolled: r.enrolled || [], unlocked: r.unlocked || [] }; }
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const digits = s => String(s || '').replace(/\D/g, '').slice(-10);
 const dateOk = d => d && !isNaN(new Date(d));
+const deb = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };   // speed: search boxes wait until typing pauses
+const debUsers = deb(() => { lim.usr = PAGE; renderUsersAdminTable(); }, 220);
 const moreRow = (cols, key, total, shown) => `<tr class="more-row"><td colspan="${cols}"><button class="btn btn-primary sm" style="padding:7px 16px" data-act="more" data-id="${key}">Show more (${total - shown} remaining)</button></td></tr>`;
 
 /* ---------- frontend error reporting (goes to the daily report with function + line) ---------- */
@@ -558,8 +595,10 @@ function showLogin() { $('bootLoader').style.display = 'none'; $('loginSection')
 async function afterAuth(res) {
   if (res.role !== 'admin' && res.role !== 'student') { clearSession(); return showLogin(); }
   role = res.role; isMain = !!res.main;
+  if (role === 'student') setAccess(res);
   // start from a clean screen every time (nothing of a previous role can stay visible)
   $('adminMenus').style.display = 'none'; $('studentMenus').style.display = 'none'; $('dashboardLayout').style.display = 'none';
+  document.body.classList.remove('in-app');
   dash = null; dashAt = 0;
   $('bootLoader').style.display = 'none'; $('loginSection').style.display = 'none';
   if (role === 'student' && !(res.profile && res.profile.isComplete)) {
@@ -567,12 +606,23 @@ async function afterAuth(res) {
   }
   $('displayName').innerText = role === 'admin' ? (res.name || 'Admin') : (res.name || (res.profile && res.profile.name) || 'Student');
   $('dashboardLayout').style.display = 'flex';
+  document.body.classList.add('in-app');
   const admin = role === 'admin';
   $('adminMenus').style.display = admin ? 'block' : 'none';
   $('studentMenus').style.display = admin ? 'none' : 'block';
   document.querySelectorAll('.main-only').forEach(el => el.style.display = isMain ? '' : 'none');
   loadMaster();
   await switchView(admin ? 'viewAllBookings' : 'viewBook', document.querySelector(admin ? '#adminMenus button' : '#studentMenus button'));
+  if (admin) prefetchAdmin();
+}
+// speed: after the first admin screen is drawn, the other big lists are loaded quietly in the background (one after another)
+async function prefetchAdmin() {
+  await sleep(2000);
+  for (const f of [() => loadSlotsAdmin(true), () => loadUsersAdmin(true), () => loadStudents(true)]) {
+    if (role !== 'admin') return;
+    try { await f(); } catch (e) {}
+    await sleep(400);
+  }
 }
 
 /* ---------- login ---------- */
@@ -601,8 +651,16 @@ $('loginPhone').addEventListener('input', () => {
 ['loginPhone', 'loginAdminCode'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') run($('loginBtn'), handleLogin); }));
 
 /* profile: category first; branch box appears only when the chosen category has branches */
+// CATEGORY LOCK: a category the student is not enrolled in cannot be chosen
+function onProfCategory() {
+  const c = $('profCategory').value;
+  if (c && !catOk(c)) { $('profCategory').value = ''; showLock(profLockText()); }
+  syncProfBranch();
+}
 async function submitProfile() {
   const data = { name: $('profName').value.trim(), branch: $('profBranch').value, category: $('profCategory').value, batch: $('profBatch').value.trim(), year: $('profYear').value, phone: $('profPhone').value.trim() };
+  if (!data.category) return showLock(profLockText());
+  if (!catOk(data.category)) { $('profCategory').value = ''; syncProfBranch(); return showLock(profLockText()); }
   const needBr = $('profBranchGroup').style.display !== 'none', chk = { ...data };
   if (!needBr) { delete chk.branch; data.branch = ''; }
   if (Object.values(chk).some(v => !String(v).trim())) return alert('All fields are compulsory. Please fill every field (Name, Category, Branch, Batch, Target Year, PW Number).');
@@ -610,6 +668,7 @@ async function submitProfile() {
   if (master && master.categories && !master.categories.includes(data.category)) return alert('Please select a valid category from the list.');
   const res = await api('saveProfile', data);
   if (res.success) { $('profileModal').style.display = 'none'; const s = await api('session'); if (s.success) afterAuth(s); }
+  else if (res.lock) showLock(res.message);
   else alert(res.message);
 }
 
@@ -711,7 +770,14 @@ const ACTIONS = {
   delUser: async (b, id) => { if (!confirm('Remove this user?')) return; const r = await api('deleteUser', { id }); alert(r.message); selectedUsers.delete(id); await loadUsersAdmin(); },
   blockStu: async (b, id) => { if (!confirm('Block this student from login/booking?')) return; const r = await api('blockStudent', { id, note: 'Blocked by admin' }); alert(r.message); await loadStudents(); },
   unblockStu: async (b, id) => { if (!confirm('Restore access for this student?')) return; const r = await api('unblockStudent', { id }); alert(r.message); await loadStudents(); },
-  delCo: async (b, id) => { if (!confirm('Remove this co-admin?')) return; const r = await api('removeCoAdmin', { phone: id }); alert(r.message); await loadCoAdmins(); }
+  delCo: async (b, id) => { if (!confirm('Remove this co-admin?')) return; const r = await api('removeCoAdmin', { phone: id }); alert(r.message); await loadCoAdmins(); },
+  // category lock: data-lock="1" means the lock is currently OFF, so the button applies the lock again
+  lockCat: async (b, id) => {
+    const apply = b.dataset.lock === '1';
+    if (!confirm(apply ? 'Apply lock on "' + id + '"?\nOnly students enrolled in this category will be able to use it.' : 'Remove lock from "' + id + '"?\nAny student will be able to complete profile / book in this category.')) return;
+    const r = await api('setCategoryLock', { category: id, locked: apply }); alert(r.message);
+    if (r.success) { const s = await api('getSettings'); if (s.success) renderCatLocks(s.data.unlockedCats); }
+  }
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
@@ -905,7 +971,7 @@ function renderStudentsTable() {
 }
 
 /* ---------- admin: master / faculty ---------- */
-async function addCat() { const v = $('newCatName').value.trim(); if (!v) return alert('Enter a category name'); const r = await api('addCategory', { catName: v }); alert(r.message); $('newCatName').value = ''; await loadMaster(true); }
+async function addCat() { const v = $('newCatName').value.trim(); if (!v) return alert('Enter a category name'); const r = await api('addCategory', { catName: v }); alert(r.message); if (r.success) $('newCatName').value = ''; await loadMaster(true); }
 async function addYear() { const v = $('newYearName').value.trim(); if (!v) return alert('Enter a target year'); const r = await api('addTargetYear', { year: v }); alert(r.message); if (r.success) $('newYearName').value = ''; await loadMaster(true); }
 async function addFac() {
   const n = $('facName').value.trim(), c = $('facCategory').value, b = $('facBranch').value, needBr = brFor(c).length > 0;
@@ -963,19 +1029,20 @@ async function uploadCSV(inputId, action, after) {
   const start = lines.length && hdr.test(lines[0].split(/[,;\t]/)[0]) ? 1 : 0, rows = lines.slice(start), total = rows.length;
   if (!total) return alert('The file has no data rows.');
   const SIZE = isSlots ? 50 : 300;
-  let added = 0, skipped = 0, why = [], failMsg = '';
+  let added = 0, updated = 0, skipped = 0, why = [], failMsg = '';
   showProg(title, 0, `0 / ${total} rows processed`);
   for (let i = 0; i < total; i += SIZE) {
     const r = await api(action, { csv: rows.slice(i, i + SIZE).join('\n'), noHeader: true, offset: i + start });
     if (!r.success) { failMsg = r.message || 'Upload failed'; break; }
-    added += r.added || 0; skipped += r.skipped || 0; (r.why || []).forEach(w => { if (why.length < 5) why.push(w); });
+    added += r.added || 0; updated += r.updated || 0; skipped += r.skipped || 0; (r.why || []).forEach(w => { if (why.length < 5) why.push(w); });
     const done = Math.min(total, i + SIZE);
     showProg(title, Math.round(done * 100 / total), `${done} / ${total} rows processed`);
   }
   f.value = '';
   const extra = why.length ? '<br><small>' + why.map(esc).join('<br>') + '</small>' : '';
-  if (failMsg) showProg('❌ Upload stopped', Math.round((added + skipped) * 100 / total), esc(failMsg) + `<br>${added} ${what} were already uploaded.`, true);
-  else showProg('✅ Updated', 100, `<b>${added}</b> ${what} uploaded` + (skipped ? `, <b>${skipped}</b> skipped.` : ' successfully.') + extra, true);
+  const upd = updated ? `, <b>${updated}</b> existing user(s) updated (category added)` : '';
+  if (failMsg) showProg('❌ Upload stopped', Math.round((added + updated + skipped) * 100 / total), esc(failMsg) + `<br>${added} ${what} were already uploaded.`, true);
+  else showProg('✅ Updated', 100, `<b>${added}</b> ${what} uploaded` + upd + (skipped ? `, <b>${skipped}</b> skipped.` : ' successfully.') + extra, true);
   await after();
 }
 
@@ -990,7 +1057,7 @@ function renderUsersAdminTable() {
   const all = filteredUsers(), list = all.slice(0, lim.usr);
   $('adminUsersBody').innerHTML = list.map(u => `<tr><td><input type="checkbox" class="usr-chk" data-id="${esc(u.id)}" ${selectedUsers.has(u.id) ? 'checked' : ''} onchange="toggleUserSel(this)"></td><td>${esc(u.id)}</td>
     <td><input class="ph cell-in" value="${esc(u.phone)}" style="width:110px"></td><td><input class="br cell-in" value="${esc(u.branch)}" style="width:80px"></td><td><input class="nm cell-in" value="${esc(u.name)}" style="width:130px"></td>
-    <td>${esc(u.year) || '-'}</td><td><input class="ct cell-in" value="${esc(u.category)}" style="width:90px"></td>
+    <td>${esc(u.year) || '-'}</td><td><input class="ct cell-in" value="${esc(u.category)}" placeholder="e.g. GATE, ESE" style="width:150px"></td>
     <td>${u.blocked ? '<span class="badge bg-blocked">Blocked</span>' : '<span class="badge bg-booked">Active</span>'}</td>
     <td><button class="btn btn-success sm" data-act="saveUser" data-id="${esc(u.id)}">Save</button> <button class="btn btn-danger sm" data-act="delUser" data-id="${esc(u.id)}">Del</button></td></tr>`).join('')
     + (all.length > list.length ? moreRow(9, 'usr', all.length, list.length) : '');
@@ -1058,11 +1125,24 @@ async function confirmBulkDelUsers() {
 
 /* ---------- admin: settings + co-admins ---------- */
 async function loadSettings() {
-  const r = await api('getSettings'); if (!r.success) return;
+  const [r] = await Promise.all([api('getSettings'), loadMaster()]);
+  if (!r.success) return;
   $('setLimit').value = r.data.limit; $('setCapacity').value = r.data.capacity; $('setGap').value = r.data.gapDays; $('setLinkBefore').value = r.data.linkBefore; $('setTelegram').value = r.data.telegram;
   if (isMain) { $('setAdminId').value = r.data.adminId; $('setAdminPhone').value = r.data.adminPhone; $('setAdminCode').value = r.data.adminCode; }
   $('setReportEmail').value = r.data.reportEmail || ''; $('setReportEnabled').value = r.data.reportEnabled || 'true';
+  renderCatLocks(r.data.unlockedCats);
   if (isMain) await loadCoAdmins();
+}
+// Category Lock list: every category is LOCKED unless admin removed its lock
+function renderCatLocks(unlocked) {
+  const off = new Set((unlocked || []).map(x => String(x).toLowerCase()));
+  const cats = master && master.categories ? master.categories : [];
+  $('catLockBody').innerHTML = cats.map(c => {
+    const un = off.has(String(c).toLowerCase());
+    return `<tr><td><b>${esc(c)}</b></td>
+      <td>${un ? '<span class="badge bg-pending">🔓 Lock removed – any student can use</span>' : '<span class="badge bg-booked">🔒 Locked – only enrolled students</span>'}</td>
+      <td><button class="btn ${un ? 'btn-success' : 'btn-warn'} sm" data-act="lockCat" data-id="${esc(c)}" data-lock="${un ? 1 : 0}">${un ? 'Apply Lock' : 'Remove Lock'}</button></td></tr>`;
+  }).join('') || '<tr><td colspan="3" style="text-align:center;color:#64748b">No categories added yet</td></tr>';
 }
 async function saveSettings() {
   const r = await api('updateSettings', {
@@ -1090,7 +1170,7 @@ async function addCoAdminUI() {
 async function getDash(force) {
   if (!force && dash && Date.now() - dashAt < 20000) return dash;
   const p = PRE.dash; PRE.dash = null;
-  const r = await (p || api('getDashboard')); if (r.success) { dash = r; dashAt = Date.now(); if (r.linkBefore != null) linkBefore = r.linkBefore; } return dash;
+  const r = await (p || api('getDashboard')); if (r.success) { dash = r; dashAt = Date.now(); setAccess(r); if (r.linkBefore != null) linkBefore = r.linkBefore; } return dash;
 }
 async function loadStudentData() {
   const d = await getDash(false); if (!d) return;
@@ -1105,10 +1185,17 @@ async function loadStudentData() {
   if (pendingId) $('statusModal').style.display = 'flex';
   if (master) filterFaculty();
 }
+// CATEGORY LOCK: choosing a category the student is not enrolled in shows the centre message and clears the choice
+function onBookCategory() {
+  const c = $('category').value;
+  if (c && !catOk(c)) { $('category').value = ''; showLock(lockText()); }
+  syncBookBranch(); filterFaculty();
+}
 function filterFaculty() {
   if (!master) return;
   const br = $('branch').value, cat = $('category').value, cur = $('faculty').value;
-  const list = master.faculties.filter(f => (!br || f.branch === br) && (!cat || f.category === cat));
+  // faculties are listed only after an allowed category is chosen
+  const list = (cat && catOk(cat)) ? master.faculties.filter(f => (!br || f.branch === br) && f.category === cat) : [];
   $('faculty').innerHTML = '<option value="">Select Faculty</option>' + list.map(f => `<option value="${esc(f.name)}">${esc(f.name)}</option>`).join('');
   if (cur && list.some(f => f.name === cur)) $('faculty').value = cur; else resetSlots();
 }
@@ -1118,6 +1205,7 @@ async function fetchSlots() {
   $('bookDate').innerHTML = '<option value="">Loading…</option>';
   const r = await api('getSlots', { facName: f });
   if ($('faculty').value !== f) return;
+  if (r.lock) { resetSlots(); $('faculty').value = ''; showLock(r.message); return; }
   facSlots = r.success ? r.data : [];
   const dates = [...new Set(facSlots.map(s => s.date))];
   $('bookDate').innerHTML = dates.length
@@ -1133,6 +1221,7 @@ function fillTimes() {
 async function handleBooking() {
   const data = { branch: $('branch').value, category: $('category').value, faculty: $('faculty').value, date: $('bookDate').value, time: $('timeSlot').value,
                  email: $('bookEmail').value.trim(), phone: $('bookPhone').value.trim(), query: $('query').value.trim() };
+  if (data.category && !catOk(data.category)) { $('category').value = ''; syncBookBranch(); filterFaculty(); return showLock(lockText()); }
   // branch is compulsory only when the chosen category has branches (branch box visible)
   const needBr = $('branchGroup').style.display !== 'none', chk = { ...data };
   if (!needBr) { delete chk.branch; data.branch = ''; }
@@ -1145,7 +1234,8 @@ async function handleBooking() {
     $('succGap').innerText = gapDays; $('succLink').innerText = linkBefore; $('bookingSuccessModal').style.display = 'flex';
     $('query').value = ''; resetSlots(); $('faculty').value = ''; dash = null;
     switchView('viewMySchedule', document.querySelectorAll('#studentMenus button')[1]);
-  } else { alert('Booking Failed!\n' + r.message); if (data.faculty) await fetchSlots(); }
+  } else if (r.lock) { dash = null; showLock(r.message); }
+  else { alert('Booking Failed!\n' + r.message); if (data.faculty) await fetchSlots(); }
 }
 async function loadSchedule() {
   const d = await getDash(false); if (!d) return;
