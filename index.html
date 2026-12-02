@@ -129,8 +129,8 @@ small{color:#64748b}
   <h2>Complete Your Profile</h2>
   <p style="font-size:13px;margin-bottom:15px;color:#64748b">All fields are compulsory (<span style="color:#ef4444">*</span>). They cannot be changed later.</p>
   <div class="input-group"><input type="text" id="profName" placeholder="Full Name *"></div>
-  <div class="input-group"><select id="profBranch"><option value="">Select Branch *</option></select></div>
-  <div class="input-group"><select id="profCategory"><option value="">Select Category *</option></select></div>
+  <div class="input-group"><select id="profCategory" onchange="syncProfBranch()"><option value="">Select Category *</option></select></div>
+  <div class="input-group" id="profBranchGroup" style="display:none"><select id="profBranch"><option value="">Select Branch *</option></select></div>
   <div class="input-group"><input type="text" id="profBatch" placeholder="Batch (e.g. CSE-A) *"></div>
   <div class="input-group"><select id="profYear"><option value="">Target Year *</option></select></div>
   <div class="input-group"><input type="text" id="profPhone" placeholder="Register PW Number *"></div>
@@ -164,7 +164,7 @@ small{color:#64748b}
     <p>Booking Time - <b id="succTime"></b></p>
     <p>Faculty name - <b id="succFac"></b></p>
   </div>
-  <p style="margin-top:14px">The session link will be visible in My Scheduled Sessions 15 minutes before your scheduled time.</p>
+  <p style="margin-top:14px">The session link will be visible in My Scheduled Sessions <b id="succLink">15</b> minutes before your scheduled time.</p>
   <p>Please click on Join at your scheduled time to attend the session.</p>
   <p>Once the link is updated, you will also be notified in the Close Faculty Group.</p>
   <p>You will get 3 booking chances per month.</p>
@@ -344,11 +344,8 @@ small{color:#64748b}
         <div class="input-row" style="padding-bottom:20px;border-bottom:1px solid #ccc">
           <div><label>Add Category</label><input type="text" id="newCatName" placeholder="e.g. GATE"></div>
           <div style="display:flex;align-items:flex-end"><button class="btn btn-primary" onclick="run(this,addCat)">Add</button></div></div>
-        <div id="categoryList" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:30px"></div>
-        <div class="input-row">
-          <div><label>Add Branch</label><input type="text" id="newBranchName" placeholder="e.g. CSE"></div>
-          <div style="display:flex;align-items:flex-end"><button class="btn btn-primary" onclick="run(this,addBranch)">Add</button></div></div>
-        <div id="branchList" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:30px"></div>
+        <p style="font-size:12px;color:#64748b;margin:10px 0">Add branches inside each category. If a category has no branch, students will see only the category (no branch box).</p>
+        <div id="categoryList" style="margin-bottom:30px"></div>
         <div class="input-row" style="padding-top:20px;border-top:1px solid #ccc">
           <div><label>Add Target Year</label><input type="text" id="newYearName" placeholder="e.g. 2029" maxlength="12"></div>
           <div style="display:flex;align-items:flex-end"><button class="btn btn-primary" onclick="run(this,addYear)">Add</button></div></div>
@@ -361,8 +358,8 @@ small{color:#64748b}
         <h3 style="margin-bottom:15px">Add &amp; Manage Faculties</h3>
         <div class="input-row">
           <div><label>Faculty Name</label><input type="text" id="facName"></div>
-          <div><label>Branch</label><select id="facBranch"></select></div>
-          <div><label>Category</label><select id="facCategory"></select></div></div>
+          <div><label>Category</label><select id="facCategory" onchange="syncFacBranch()"></select></div>
+          <div id="facBranchGroup" style="display:none"><label>Branch</label><select id="facBranch"></select></div></div>
         <button class="btn btn-success" style="width:200px;margin-bottom:20px" onclick="run(this,addFac)">Add Faculty</button>
         <div class="table-container"><table><thead><tr><th>Faculty Name</th><th>Branch</th><th>Category</th><th>Action</th></tr></thead><tbody id="facultyListBody"></tbody></table></div>
       </div></div>
@@ -399,13 +396,14 @@ small{color:#64748b}
           <div class="input-row">
             <div><label>User ID</label><input type="text" id="addUId"></div>
             <div><label>Phone Number</label><input type="tel" id="addUPhone" placeholder="10-digit"></div>
-            <div><label>Branch</label><select id="addUBranch"><option value="">Select Branch</option></select></div>
+            <div><label>Category</label><select id="addUCategory" onchange="syncAddUserBranch()"><option value="">Select Category</option></select></div>
+            <div id="addUBranchGroup"><label>Branch</label><select id="addUBranch"><option value="">Select Branch</option></select></div>
             <div><label>Name (optional)</label><input type="text" id="addUName"></div>
           </div>
           <button class="btn btn-success" style="width:200px" onclick="run(this,addUserAdmin)">Add User</button>
         </div>
         <h3 style="margin-bottom:15px">Add Students to System (CSV)</h3>
-        <p style="font-size:13px;margin-bottom:10px;color:#64748b">Format: <b>User ID, Phone Number, Branch</b> (each phone number must be unique)</p>
+        <p style="font-size:13px;margin-bottom:10px;color:#64748b">Format: <b>User ID, Phone Number, Branch, Category (optional)</b> (each phone number must be unique; Branch can be empty if Category is given)</p>
         <input type="file" id="usersFile" accept=".csv" style="margin-bottom:15px;padding:10px;border:1px dashed #10b981;border-radius:8px;width:100%">
         <button class="btn btn-success" style="width:200px;margin-bottom:30px" onclick="run(this,()=>uploadCSV('usersFile','uploadUsers',loadUsersAdmin))">Upload Users</button>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px"><h4>Registered Users</h4>
@@ -421,7 +419,8 @@ small{color:#64748b}
       <!-- ===== SETTINGS ===== -->
       <div id="viewSettings" class="view-section"><div class="card">
         <h3 style="margin-bottom:15px">System Settings</h3>
-        <div class="input-row"><div><label>Monthly Limit</label><input type="number" id="setLimit" min="0"></div><div><label>Default Slot Capacity</label><input type="number" id="setCapacity" min="1"></div><div><label>Booking Gap (Days)</label><input type="number" id="setGap" min="0" max="365"></div></div>
+        <div class="input-row"><div><label>Monthly Limit</label><input type="number" id="setLimit" min="0"></div><div><label>Default Slot Capacity</label><input type="number" id="setCapacity" min="1"></div><div><label>Booking Gap (Days)</label><input type="number" id="setGap" min="0" max="365"></div><div><label>Link Visible Before (Minutes)</label><input type="number" id="setLinkBefore" min="0" max="1440"></div></div>
+        <p style="font-size:12px;color:#64748b;margin:-5px 0 15px">Link Visible Before: the meeting link becomes visible to the student this many minutes before the scheduled session time (default 15).</p>
         <div class="input-row"><div><label>Telegram Link</label><input type="text" id="setTelegram" placeholder="https://t.me/..."></div></div>
         <div class="input-row main-only"><div><label>Admin ID</label><input type="text" id="setAdminId"></div><div><label>Admin Phone</label><input type="text" id="setAdminPhone"></div><div><label>Admin Security Code</label><input type="text" id="setAdminCode"></div></div>
         <div class="input-row"><div><label>Report Email</label><input type="email" id="setReportEmail" placeholder="admin@example.com"></div><div><label>Daily Report Enabled</label><select id="setReportEnabled"><option value="true">Yes</option><option value="false">No</option></select></div></div>
@@ -446,8 +445,8 @@ small{color:#64748b}
       <div id="viewBook" class="view-section"><div class="card">
         <div id="telegramBanner" class="notice-banner">Join this GATE Pro Mentorship Telegram group link for further mentorship update: <a id="telegramLinkForm" href="#" target="_blank" rel="noopener">Click Here</a></div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px"><h3>Book Mentorship</h3><span id="chancesBadge" class="badge bg-booked" style="font-size:14px">… Left</span></div>
-        <div class="input-group"><label class="req">Branch</label><select id="branch" onchange="filterFaculty()"></select></div>
-        <div class="input-group"><label class="req">Category</label><select id="category" onchange="filterFaculty()"></select></div>
+        <div class="input-group"><label class="req">Category</label><select id="category" onchange="syncBookBranch();filterFaculty()"></select></div>
+        <div class="input-group" id="branchGroup" style="display:none"><label class="req">Branch</label><select id="branch" onchange="filterFaculty()"></select></div>
         <div class="input-group"><label class="req">Faculty</label><select id="faculty" onchange="fetchSlots()"><option value="">Select Faculty</option></select></div>
         <div class="input-group"><label class="req">Date (DD/MM/YYYY)</label><select id="bookDate" onchange="fillTimes()"><option value="">Select Faculty first</option></select></div>
         <div class="input-group"><label class="req">Time Slot</label><select id="timeSlot"><option value="">Select Date first</option></select></div>
@@ -483,7 +482,7 @@ let adminBookingsList = [], students = [], slotsAdmin = [], usersAdmin = [], fac
 let selectedBookings = new Set(), selectedSlots = new Set(), selectedUsers = new Set(), protectIds = new Set(), adminTriggerPhone = '';
 // big admin tables only draw the first PAGE rows (keeps the page fast); "Show more" draws the next PAGE
 const PAGE = 200, lim = { book: PAGE, stu: PAGE, usr: PAGE };
-let gapDays = 10, joinBid = '', tBook = 0, tStu = 0, tUsr = 0, tSlot = 0, masterAt = 0, masterP = null;
+let gapDays = 10, linkBefore = 15, joinBid = '', tBook = 0, tStu = 0, tUsr = 0, tSlot = 0, masterAt = 0, masterP = null;
 const PRE = {};   // requests started in parallel with the session check on page reload
 
 const $ = id => document.getElementById(id);
@@ -601,9 +600,12 @@ $('loginPhone').addEventListener('input', () => {
 });
 ['loginPhone', 'loginAdminCode'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') run($('loginBtn'), handleLogin); }));
 
+/* profile: category first; branch box appears only when the chosen category has branches */
 async function submitProfile() {
   const data = { name: $('profName').value.trim(), branch: $('profBranch').value, category: $('profCategory').value, batch: $('profBatch').value.trim(), year: $('profYear').value, phone: $('profPhone').value.trim() };
-  if (Object.values(data).some(v => !String(v).trim())) return alert('All fields are compulsory. Please fill every field (Name, Branch, Category, Batch, Target Year, PW Number).');
+  const needBr = $('profBranchGroup').style.display !== 'none', chk = { ...data };
+  if (!needBr) { delete chk.branch; data.branch = ''; }
+  if (Object.values(chk).some(v => !String(v).trim())) return alert('All fields are compulsory. Please fill every field (Name, Category, Branch, Batch, Target Year, PW Number).');
   if (data.name.length < 2) return alert('Please enter your full name.');
   if (master && master.categories && !master.categories.includes(data.category)) return alert('Please select a valid category from the list.');
   const res = await api('saveProfile', data);
@@ -628,18 +630,36 @@ function opts(id, arr, ph) {
   el.innerHTML = `<option value="">${esc(ph)}</option>` + arr.map(x => `<option>${esc(x)}</option>`).join('');
   if (keep && arr.includes(keep)) el.value = keep;
 }
+// branches of one category (branches are category-wise)
+const brFor = cat => (master && master.branchList ? master.branchList : []).filter(b => b.category === cat).map(b => b.name);
+// shows the branch box only when the category has branches (allIfNoCat: with no category chosen, list every branch)
+function syncBranchBox(selId, groupId, cat, ph, allIfNoCat) {
+  const list = cat ? brFor(cat) : (allIfNoCat && master ? master.branches : []);
+  $(groupId).style.display = list.length ? '' : 'none';
+  opts(selId, list, ph);
+}
+const syncBookBranch = () => syncBranchBox('branch', 'branchGroup', $('category').value, 'Select Branch');
+const syncProfBranch = () => syncBranchBox('profBranch', 'profBranchGroup', $('profCategory').value, 'Select Branch *');
+const syncFacBranch = () => syncBranchBox('facBranch', 'facBranchGroup', $('facCategory').value, 'Select');
+const syncAddUserBranch = () => syncBranchBox('addUBranch', 'addUBranchGroup', $('addUCategory').value, 'Select Branch', true);
+
 function fillMasterUI() {
   const cats = master.categories, brs = master.branches, facs = master.faculties, yrs = master.targetYears || [];
   opts('facCategory', cats, 'Select'); opts('category', cats, 'Select Category'); opts('filterCategory', cats, 'All Categories');
-  opts('facBranch', brs, 'Select'); opts('branch', brs, 'Select Branch'); opts('filterBranch', brs, 'All Branches');
-  opts('searchStudentBranch', brs, 'All Branches'); opts('profBranch', brs, 'Select Branch *'); opts('addUBranch', brs, 'Select Branch');
-  opts('searchStudentCategory', cats, 'All Categories'); opts('profYear', yrs, 'Target Year *'); opts('profCategory', cats, 'Select Category *');
+  opts('filterBranch', brs, 'All Branches'); opts('searchStudentBranch', brs, 'All Branches');
+  opts('searchStudentCategory', cats, 'All Categories'); opts('profYear', yrs, 'Target Year *'); opts('profCategory', cats, 'Select Category *'); opts('addUCategory', cats, 'Select Category');
+  syncFacBranch(); syncBookBranch(); syncProfBranch(); syncAddUserBranch();
   const facNames = [...new Set(facs.map(f => f.name))];
   opts('filterFaculty', facNames, 'All Faculties'); opts('slotFac', facNames, 'Select Faculty');
-  $('categoryList').innerHTML = cats.map(c => `<span class="chip">${esc(c)} <button data-act="delCat" data-id="${esc(c)}">✕</button></span>`).join('');
-  $('branchList').innerHTML = brs.map(b => `<span class="chip">${esc(b)} <button data-act="delBr" data-id="${esc(b)}">✕</button></span>`).join('');
+  const unassigned = (master.branchList || []).filter(b => !b.category).map(b => b.name);
+  $('categoryList').innerHTML = cats.map(c => {
+    const bl = brFor(c);
+    return `<div class="addbox"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b>${esc(c)}</b><button class="btn btn-danger sm" data-act="delCat" data-id="${esc(c)}">Remove Category</button></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">${bl.length ? bl.map(b => `<span class="chip">${esc(b)} <button data-act="delBr" data-id="${esc(b)}" data-cat="${esc(c)}">✕</button></span>`).join('') : '<small>No branches – students will see only the category</small>'}</div>
+      <div style="display:flex;gap:8px"><input type="text" class="cell-in" placeholder="Add branch to ${esc(c)}" style="flex:1"><button class="btn btn-success sm" data-act="addBr" data-id="${esc(c)}">Add Branch</button></div></div>`;
+  }).join('') + (unassigned.length ? `<div class="addbox"><b>Unassigned (old) branches</b><p style="font-size:12px;color:#64748b;margin:6px 0 10px">These are not shown to students. Use ✎ to assign a category, or ✕ to delete.</p><div style="display:flex;flex-wrap:wrap;gap:8px">${unassigned.map(b => `<span class="chip">${esc(b)} <button class="ed" data-act="assignBr" data-id="${esc(b)}">✎</button><button data-act="delBr" data-id="${esc(b)}" data-cat="">✕</button></span>`).join('')}</div></div>` : '');
   $('yearList').innerHTML = yrs.map(y => `<span class="chip">${esc(y)} <button class="ed" title="Change" data-act="editYear" data-id="${esc(y)}">✎</button><button data-act="delYear" data-id="${esc(y)}">✕</button></span>`).join('');
-  $('facultyListBody').innerHTML = facs.map(f => `<tr><td>${esc(f.name)}</td><td>${esc(f.branch)}</td><td>${esc(f.category)}</td><td><button class="btn btn-danger sm" data-act="delFac" data-id="${esc(f.name)}">Remove</button></td></tr>`).join('');
+  $('facultyListBody').innerHTML = facs.map(f => `<tr><td>${esc(f.name)}</td><td>${esc(f.branch) || '-'}</td><td>${esc(f.category)}</td><td><button class="btn btn-danger sm" data-act="delFac" data-id="${esc(f.name)}">Remove</button></td></tr>`).join('');
   if (role === 'student') filterFaculty();
 }
 
@@ -673,8 +693,10 @@ const ACTIONS = {
     $('joinModal').style.display = 'flex';
   },
   more: async (b, id) => { lim[id] += PAGE; ({ book: renderAdminTable, stu: renderStudentsTable, usr: renderUsersAdminTable })[id](); },
-  delCat: async (b, id) => { if (!confirm('Remove Category?')) return; const r = await api('removeCategory', { catName: id }); alert(r.message); await loadMaster(true); },
-  delBr: async (b, id) => { if (!confirm('Remove Branch?')) return; const r = await api('removeBranch', { branchName: id }); alert(r.message); await loadMaster(true); },
+  delCat: async (b, id) => { if (!confirm('Remove Category "' + id + '" and all its branches?')) return; const r = await api('removeCategory', { catName: id }); alert(r.message); await loadMaster(true); },
+  addBr: async (b, id) => { const v = b.parentElement.querySelector('input').value.trim(); if (!v) return alert('Enter a branch name'); const r = await api('addBranch', { branchName: v, catName: id }); alert(r.message); await loadMaster(true); },
+  delBr: async (b, id) => { if (!confirm('Remove Branch?')) return; const r = await api('removeBranch', { branchName: id, catName: b.dataset.cat || '' }); alert(r.message); await loadMaster(true); },
+  assignBr: async (b, id) => { const c = prompt('Category for branch "' + id + '":', (master.categories || [])[0] || ''); if (!c || !c.trim()) return; const r = await api('assignBranch', { branchName: id, catName: c.trim() }); alert(r.message); await loadMaster(true); },
   delFac: async (b, id) => { if (!confirm('Remove Faculty?')) return; const r = await api('removeFaculty', { facName: id }); alert(r.message); await loadMaster(true); },
   editYear: async (b, id) => { const v = prompt('Change target year "' + id + '" to:', id); if (v === null || !v.trim() || v.trim() === id) return; const r = await api('renameTargetYear', { oldYear: id, newYear: v.trim() }); alert(r.message); await loadMaster(true); },
   delYear: async (b, id) => { if (!confirm('Remove target year ' + id + '?')) return; const r = await api('removeTargetYear', { year: id }); alert(r.message); await loadMaster(true); },
@@ -685,7 +707,7 @@ const ACTIONS = {
   reschedule: async (b, id) => openRescheduleModal(id),
   saveCap: async (b, id, tr) => { const r = await api('updateSlotCapacity', { row: b.dataset.row, sig: b.dataset.sig, newCap: tr.querySelector('.cap-input').value }); alert(r.message); await loadSlotsAdmin(); },
   delSlot: async (b) => { if (!confirm('Delete this slot?')) return; const r = await api('deleteSlot', { row: b.dataset.row, sig: b.dataset.sig }); alert(r.message); await loadSlotsAdmin(); },
-  saveUser: async (b, id, tr) => { const r = await api('updateUser', { id, phone: tr.querySelector('.ph').value, branch: tr.querySelector('.br').value, name: tr.querySelector('.nm').value }); alert(r.message); await loadUsersAdmin(); },
+  saveUser: async (b, id, tr) => { const r = await api('updateUser', { id, phone: tr.querySelector('.ph').value, branch: tr.querySelector('.br').value, name: tr.querySelector('.nm').value, category: tr.querySelector('.ct').value }); alert(r.message); await loadUsersAdmin(); },
   delUser: async (b, id) => { if (!confirm('Remove this user?')) return; const r = await api('deleteUser', { id }); alert(r.message); selectedUsers.delete(id); await loadUsersAdmin(); },
   blockStu: async (b, id) => { if (!confirm('Block this student from login/booking?')) return; const r = await api('blockStudent', { id, note: 'Blocked by admin' }); alert(r.message); await loadStudents(); },
   unblockStu: async (b, id) => { if (!confirm('Restore access for this student?')) return; const r = await api('unblockStudent', { id }); alert(r.message); await loadStudents(); },
@@ -732,7 +754,7 @@ function renderAdminTable() {
     return `<tr><td>${cb}</td>
       <td><b>${esc(b.name)}</b><br><small>${esc(b.studentId)}</small>${q}</td>
       <td>${esc(b.email) || '-'}</td><td>${esc(b.phone) || '-'}</td>
-      <td>${esc(b.branch)}/${esc(b.batchName)}</td><td>${esc(b.faculty)}</td><td>${esc(b.date)}<br>${esc(b.time)}</td>
+      <td>${esc([b.branch, b.batchName].filter(Boolean).join('/'))}</td><td>${esc(b.faculty)}</td><td>${esc(b.date)}<br>${esc(b.time)}</td>
       <td><span class="badge ${booked ? 'bg-booked' : 'bg-cancelled'}">${esc(b.status)}</span></td><td>${sessionBadge(b)}</td>
       <td style="white-space:normal;min-width:150px">${cinfo}</td><td>${link}</td><td>${act}</td></tr>`;
   }).join('') + (all.length > list.length ? moreRow(12, 'book', all.length, list.length) : '');
@@ -877,19 +899,18 @@ function renderStudentsTable() {
     const act = s.blocked
       ? `<button class="btn btn-success sm" data-act="unblockStu" data-id="${esc(s.id)}">Restore Access</button>`
       : `<button class="btn btn-danger sm" data-act="blockStu" data-id="${esc(s.id)}">Block Access</button>`;
-    return `<tr><td><b>${esc(s.name)}</b><br><small>${esc(s.id)}</small></td><td>${esc(s.branch)}</td><td>${esc(s.batch)}</td><td>${esc(s.year)}</td><td>${esc(s.phone)}</td><td>${esc(s.category || '-')}</td>
+    return `<tr><td><b>${esc(s.name)}</b><br><small>${esc(s.id)}</small></td><td>${esc(s.branch) || '-'}</td><td>${esc(s.batch)}</td><td>${esc(s.year)}</td><td>${esc(s.phone)}</td><td>${esc(s.category || '-')}</td>
       <td>${s.blocked ? '<span class="badge bg-blocked">Blocked</span>' : '<span class="badge bg-booked">Active</span>'}</td><td>${act}</td></tr>`;
   }).join('') + (all.length > list.length ? moreRow(8, 'stu', all.length, list.length) : '');
 }
 
 /* ---------- admin: master / faculty ---------- */
 async function addCat() { const v = $('newCatName').value.trim(); if (!v) return alert('Enter a category name'); const r = await api('addCategory', { catName: v }); alert(r.message); $('newCatName').value = ''; await loadMaster(true); }
-async function addBranch() { const v = $('newBranchName').value.trim(); if (!v) return alert('Enter a branch name'); const r = await api('addBranch', { branchName: v }); alert(r.message); $('newBranchName').value = ''; await loadMaster(true); }
 async function addYear() { const v = $('newYearName').value.trim(); if (!v) return alert('Enter a target year'); const r = await api('addTargetYear', { year: v }); alert(r.message); if (r.success) $('newYearName').value = ''; await loadMaster(true); }
 async function addFac() {
-  const n = $('facName').value.trim(), b = $('facBranch').value, c = $('facCategory').value;
-  if (!n || !b || !c) return alert('Fill all fields');
-  const r = await api('addFaculty', { name: n, branch: b, category: c }); alert(r.message); $('facName').value = ''; await loadMaster(true);
+  const n = $('facName').value.trim(), c = $('facCategory').value, b = $('facBranch').value, needBr = brFor(c).length > 0;
+  if (!n || !c || (needBr && !b)) return alert('Fill all fields');
+  const r = await api('addFaculty', { name: n, branch: needBr ? b : '', category: c }); alert(r.message); $('facName').value = ''; await loadMaster(true);
 }
 
 /* ---------- admin: slots ---------- */
@@ -969,7 +990,7 @@ function renderUsersAdminTable() {
   const all = filteredUsers(), list = all.slice(0, lim.usr);
   $('adminUsersBody').innerHTML = list.map(u => `<tr><td><input type="checkbox" class="usr-chk" data-id="${esc(u.id)}" ${selectedUsers.has(u.id) ? 'checked' : ''} onchange="toggleUserSel(this)"></td><td>${esc(u.id)}</td>
     <td><input class="ph cell-in" value="${esc(u.phone)}" style="width:110px"></td><td><input class="br cell-in" value="${esc(u.branch)}" style="width:80px"></td><td><input class="nm cell-in" value="${esc(u.name)}" style="width:130px"></td>
-    <td>${esc(u.year) || '-'}</td><td>${esc(u.category) || '-'}</td>
+    <td>${esc(u.year) || '-'}</td><td><input class="ct cell-in" value="${esc(u.category)}" style="width:90px"></td>
     <td>${u.blocked ? '<span class="badge bg-blocked">Blocked</span>' : '<span class="badge bg-booked">Active</span>'}</td>
     <td><button class="btn btn-success sm" data-act="saveUser" data-id="${esc(u.id)}">Save</button> <button class="btn btn-danger sm" data-act="delUser" data-id="${esc(u.id)}">Del</button></td></tr>`).join('')
     + (all.length > list.length ? moreRow(9, 'usr', all.length, list.length) : '');
@@ -981,10 +1002,13 @@ function toggleAllUsers(cb) {
   updateUserCount();
 }
 async function addUserAdmin() {
-  const id = $('addUId').value.trim(), ph = $('addUPhone').value.trim(), br = $('addUBranch').value, nm = $('addUName').value.trim();
-  if (!id || !ph || !br) return alert('User ID, phone number and branch are required.');
-  const r = await api('addUser', { id, phone: ph, branch: br, name: nm }); alert(r.message);
-  if (r.success) { ['addUId', 'addUPhone', 'addUName'].forEach(x => $(x).value = ''); await loadUsersAdmin(); }
+  const id = $('addUId').value.trim(), ph = $('addUPhone').value.trim(), cat = $('addUCategory').value, nm = $('addUName').value.trim();
+  const needBr = $('addUBranchGroup').style.display !== 'none', br = needBr ? $('addUBranch').value : '';
+  if (!id || !ph) return alert('User ID and phone number are required.');
+  if (needBr && !br) return alert('Please select a branch.');
+  if (!br && !cat) return alert('Select a category or a branch.');
+  const r = await api('addUser', { id, phone: ph, branch: br, name: nm, category: cat }); alert(r.message);
+  if (r.success) { ['addUId', 'addUPhone', 'addUName'].forEach(x => $(x).value = ''); $('addUCategory').value = ''; syncAddUserBranch(); await loadUsersAdmin(); }
 }
 function parseCsv(text) {
   const lines = String(text).replace(/^\ufeff/, '').split(/\r?\n/).filter(l => l.trim());
@@ -1035,14 +1059,14 @@ async function confirmBulkDelUsers() {
 /* ---------- admin: settings + co-admins ---------- */
 async function loadSettings() {
   const r = await api('getSettings'); if (!r.success) return;
-  $('setLimit').value = r.data.limit; $('setCapacity').value = r.data.capacity; $('setGap').value = r.data.gapDays; $('setTelegram').value = r.data.telegram;
+  $('setLimit').value = r.data.limit; $('setCapacity').value = r.data.capacity; $('setGap').value = r.data.gapDays; $('setLinkBefore').value = r.data.linkBefore; $('setTelegram').value = r.data.telegram;
   if (isMain) { $('setAdminId').value = r.data.adminId; $('setAdminPhone').value = r.data.adminPhone; $('setAdminCode').value = r.data.adminCode; }
   $('setReportEmail').value = r.data.reportEmail || ''; $('setReportEnabled').value = r.data.reportEnabled || 'true';
   if (isMain) await loadCoAdmins();
 }
 async function saveSettings() {
   const r = await api('updateSettings', {
-    limit: $('setLimit').value, capacity: $('setCapacity').value, gapDays: $('setGap').value, telegram: $('setTelegram').value.trim(),
+    limit: $('setLimit').value, capacity: $('setCapacity').value, gapDays: $('setGap').value, linkBefore: $('setLinkBefore').value, telegram: $('setTelegram').value.trim(),
     adminId: $('setAdminId').value.trim(), adminPhone: $('setAdminPhone').value.trim(), adminCode: $('setAdminCode').value.trim(),
     reportEmail: $('setReportEmail').value.trim(), reportEnabled: $('setReportEnabled').value
   });
@@ -1066,7 +1090,7 @@ async function addCoAdminUI() {
 async function getDash(force) {
   if (!force && dash && Date.now() - dashAt < 20000) return dash;
   const p = PRE.dash; PRE.dash = null;
-  const r = await (p || api('getDashboard')); if (r.success) { dash = r; dashAt = Date.now(); } return dash;
+  const r = await (p || api('getDashboard')); if (r.success) { dash = r; dashAt = Date.now(); if (r.linkBefore != null) linkBefore = r.linkBefore; } return dash;
 }
 async function loadStudentData() {
   const d = await getDash(false); if (!d) return;
@@ -1109,13 +1133,16 @@ function fillTimes() {
 async function handleBooking() {
   const data = { branch: $('branch').value, category: $('category').value, faculty: $('faculty').value, date: $('bookDate').value, time: $('timeSlot').value,
                  email: $('bookEmail').value.trim(), phone: $('bookPhone').value.trim(), query: $('query').value.trim() };
-  if (Object.values(data).some(v => !v)) return alert('All fields are compulsory. Please fill every field (including Query).');
+  // branch is compulsory only when the chosen category has branches (branch box visible)
+  const needBr = $('branchGroup').style.display !== 'none', chk = { ...data };
+  if (!needBr) { delete chk.branch; data.branch = ''; }
+  if (Object.values(chk).some(v => !v)) return alert('All fields are compulsory. Please fill every field (including Query).');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(data.email)) return alert('Enter a valid Mail ID.');
   if (digits(data.phone).length !== 10) return alert('Enter a valid 10-digit phone number.');
   const r = await api('book', data);
   if (r.success) {
     $('succDate').innerText = data.date; $('succTime').innerText = data.time; $('succFac').innerText = data.faculty;
-    $('succGap').innerText = gapDays; $('bookingSuccessModal').style.display = 'flex';
+    $('succGap').innerText = gapDays; $('succLink').innerText = linkBefore; $('bookingSuccessModal').style.display = 'flex';
     $('query').value = ''; resetSlots(); $('faculty').value = ''; dash = null;
     switchView('viewMySchedule', document.querySelectorAll('#studentMenus button')[1]);
   } else { alert('Booking Failed!\n' + r.message); if (data.faculty) await fetchSlots(); }
@@ -1125,7 +1152,7 @@ async function loadSchedule() {
   $('scheduleBody').innerHTML = d.data.map(b => {
     let lnk = '-';
     if (b.linkState === 'open') lnk = `<button class="btn btn-success sm" data-act="join" data-id="${esc(b.bookingId)}" data-done="${b.isDone === 'Done' ? 1 : 0}">Join</button>`;
-    else if (b.linkState === 'expired') lnk = 'Expired'; else if (b.linkState === 'soon') lnk = 'Available 15m before';
+    else if (b.linkState === 'expired') lnk = 'Expired'; else if (b.linkState === 'soon') lnk = `Available ${linkBefore}m before`;
     const cinfo = b.status === 'Cancelled' ? `<br><small>Cancelled by: <b>${esc(b.cancelledBy || '-')}</b><br>Reason: ${esc(b.cancelReason || '-')}</small>` : '';
     return `<tr><td>${esc(b.bookingId)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${esc(b.faculty)}</td><td style="color:${b.status === 'Booked' ? '#10b981' : '#ef4444'}">${esc(b.status)}${cinfo}</td><td>${sessionBadge(b)}</td><td>${lnk}</td></tr>`;
   }).join('');
