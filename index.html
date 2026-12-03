@@ -106,6 +106,17 @@ small{color:#64748b}
 .vres{font-size:13px;margin:12px 0;padding:10px;border-radius:8px;background:#f1f5f9;text-align:left;line-height:1.6}
 .more-row td{text-align:center;background:#f8fafc}
 .lock-note{font-size:12px;color:#64748b;margin:0 0 12px;line-height:1.5}
+/* notifications (WhatsApp style list) */
+.nbadge{background:#ef4444;color:#fff;border-radius:20px;font-size:11px;font-weight:700;padding:1px 8px;margin-left:auto;display:none}
+.nbadge.on{display:inline-block}
+.nlist{display:flex;flex-direction:column;gap:12px;margin-top:15px}
+.nitem{background:#fff;border:1px solid #e2e8f0;border-left:5px solid #6366f1;border-radius:12px;padding:12px 14px 10px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.nitem.new{background:#f0fdf4;border-left-color:#10b981}
+.nitem.t-link{border-left-color:#0ea5e9}.nitem.t-resched{border-left-color:#f59e0b}.nitem.t-cancel{border-left-color:#ef4444}
+.nhead{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;color:#1e293b;margin-bottom:4px;flex-wrap:wrap}
+.ntag{background:#10b981;color:#fff;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;letter-spacing:.5px}
+.nmsg{font-size:13.5px;color:#334155;line-height:1.55;white-space:normal}
+.ntime{font-size:11px;color:#94a3b8;text-align:right;margin-top:4px}
 @media(max-width:768px){
   body{padding:10px;align-items:flex-start}
   /* speed: once the dashboard is open the blurred background is hidden on phones (the heavy blur filter made scrolling slow) */
@@ -278,6 +289,7 @@ small{color:#64748b}
         <button onclick="switchView('viewBook',this)" class="active">📝 Book Mentorship</button>
         <button onclick="switchView('viewMySchedule',this)">📅 My Scheduled Sessions</button>
         <button onclick="switchView('viewCancel',this)">❌ Cancel Session</button>
+        <button onclick="switchView('viewNotif',this)" data-title="Notifications">🔔 Notifications <span id="notifBadge" class="nbadge"></span></button>
       </div>
     </div>
     <div class="sidebar-footer"><button class="btn btn-danger" onclick="run(this,logout)">Logout</button></div>
@@ -490,6 +502,15 @@ small{color:#64748b}
         <button class="btn btn-danger" onclick="run(this,handleCancel)">Cancel Session</button>
       </div></div>
 
+      <div id="viewNotif" class="view-section"><div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <h3>🔔 Notifications</h3>
+          <button class="btn btn-danger sm" style="padding:8px 15px" onclick="run(this,clearNotifs)">🗑 Clear Notifications</button>
+        </div>
+        <p class="lock-note" style="margin-top:8px">New slots of your category / branch and updates of your sessions (meeting link, date &amp; time change, cancellation) appear here. Notifications are cleared automatically after 48 hours.</p>
+        <div id="notifList" class="nlist"></div>
+      </div></div>
+
     </div>
   </div>
 </div>
@@ -558,13 +579,13 @@ function netDelta(n) { netCount = Math.max(0, netCount + n); $('netBadge').style
 function pageLoading(on) { pageCount = Math.max(0, pageCount + (on ? 1 : -1)); $('viewLoader').style.display = pageCount > 0 ? 'flex' : 'none'; }
 
 /* ---------- API ---------- */
-function api(action, data, quiet) {
-  netDelta(1);
+function api(action, data, quiet, bg) {
+  if (!bg) netDelta(1);
   return fetch(API_URL, { method: 'POST', cache: 'no-store', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ action, token, data: data || {} }) })
     .then(r => r.json())
     .then(res => { if (res.authError && token && !quiet) forceLogout(res.message); return res; })
     .catch(e => { logClient('api(' + action + ')', '', 'Network/parse error: ' + (e && e.message), action); return { success: false, message: 'Network error. Please try again.' }; })
-    .finally(() => netDelta(-1));
+    .finally(() => { if (!bg) netDelta(-1); });
 }
 
 /* ---------- session: PER TAB (sessionStorage) - token AND role are kept together ---------- */
@@ -613,7 +634,7 @@ async function afterAuth(res) {
   document.querySelectorAll('.main-only').forEach(el => el.style.display = isMain ? '' : 'none');
   loadMaster();
   await switchView(admin ? 'viewAllBookings' : 'viewBook', document.querySelector(admin ? '#adminMenus button' : '#studentMenus button'));
-  if (admin) prefetchAdmin();
+  if (admin) prefetchAdmin(); else startNotifPoll();
 }
 // speed: after the first admin screen is drawn, the other big lists are loaded quietly in the background (one after another)
 async function prefetchAdmin() {
@@ -729,14 +750,14 @@ async function switchView(id, btn) {
   if (btn) {
     document.querySelectorAll('.sidebar-menu button').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
-    $('pageTitle').innerText = btn.innerText.replace(/^[^A-Za-z]+/, '').trim();
+    $('pageTitle').innerText = btn.dataset.title || btn.innerText.replace(/^[^A-Za-z]+/, '').trim();
   }
   const L = { viewAllBookings: () => loadAdminBookings(true), viewUtilization: loadUtilization, viewKnowStudents: () => loadStudents(true), viewSettings: loadSettings,
-              viewMySchedule: loadSchedule, viewCancel: loadCancelDropdown, viewBook: loadStudentData, viewSlots: () => loadSlotsAdmin(true), viewUsersCSV: () => loadUsersAdmin(true),
+              viewMySchedule: loadSchedule, viewNotif: loadNotifView, viewCancel: loadCancelDropdown, viewBook: loadStudentData, viewSlots: () => loadSlotsAdmin(true), viewUsersCSV: () => loadUsersAdmin(true),
               viewAddMaster: () => loadMaster(), viewAddFaculty: () => loadMaster() };
   if (L[id]) {
     // if the table already has data, show it at once (no loading overlay) and refresh it quietly in the background
-    const warm = (id === 'viewAllBookings' && adminBookingsList.length) || (id === 'viewKnowStudents' && students.length) || (id === 'viewSlots' && slotsAdmin.length) || (id === 'viewUsersCSV' && usersAdmin.length);
+    const warm = (id === 'viewAllBookings' && adminBookingsList.length) || (id === 'viewKnowStudents' && students.length) || (id === 'viewSlots' && slotsAdmin.length) || (id === 'viewUsersCSV' && usersAdmin.length) || id === 'viewNotif';
     if (!warm) pageLoading(true);
     try { await L[id](); } finally { if (!warm) pageLoading(false); }
   }
@@ -1269,6 +1290,68 @@ async function submitStatus(s) {
   if (!pendingId) { $('statusModal').style.display = 'none'; return; }
   const r = await api('markStatus', { bookingId: pendingId, status: s });
   $('statusModal').style.display = 'none'; pendingId = ''; dash = null; alert(r.message);
+}
+
+/* ---------- student: notifications ---------- */
+// the list is checked quietly every 75 s (only while the page is visible); the server answers "same" when nothing changed, so it costs almost nothing
+let notifs = [], notifV = '', srvOff = 0, notifTimer = null, notifBusy = false, lastNotifFetch = 0;
+const seenIds = new Set(), NOTIF_TTL = 48 * 3600 * 1000;
+const N_ICON = { slot: '📅', link: '🔗', resched: '🔄', cancel: '❌' };
+const N_TITLE = { slot: 'New slot added', link: 'Meeting link updated', resched: 'Session rescheduled', cancel: 'Session cancelled' };
+function agoTxt(ts) {
+  const diff = Math.max(0, Date.now() + srvOff - ts), m = Math.floor(diff / 60000);
+  const rel = m < 1 ? 'Just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : Math.floor(m / 1440) + ' d ago';
+  return new Date(ts).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' · ' + rel;
+}
+function updateNotifBadge() {
+  const b = $('notifBadge'); if (!b) return;
+  const n = notifs.filter(x => x.isNew).length;
+  b.innerText = n > 9 ? '9+' : n; b.classList.toggle('on', n > 0);
+}
+function renderNotifs() {
+  const box = $('notifList'); if (!box) return;
+  box.innerHTML = notifs.length ? notifs.map(n => `<div class="nitem t-${esc(n.type)} ${n.isNew ? 'new' : ''}">
+      <div class="nhead">${N_ICON[n.type] || '🔔'} ${esc(N_TITLE[n.type] || 'Notification')} ${n.isNew ? '<span class="ntag">NEW</span>' : ''}</div>
+      <div class="nmsg">${esc(n.msg)}</div><div class="ntime">${esc(agoTxt(n.ts))}</div></div>`).join('')
+    : '<p style="color:#64748b;text-align:center;padding:30px 0">No notifications</p>';
+}
+// draws the list (new ones carry the NEW tag), then marks everything as seen
+function showNotifView() {
+  renderNotifs();
+  if (notifs.some(n => n.isNew)) {
+    notifs.forEach(n => { if (n.isNew) { seenIds.add(n.id); n.isNew = false; } });
+    updateNotifBadge(); api('markNotifSeen', {}, true, true);
+  }
+}
+async function loadNotifs(force, bg) {
+  if (notifBusy) return; notifBusy = true;
+  try {
+    const r = await api('getNotifs', { v: force ? '' : notifV }, true, bg);
+    if (!r || !r.success) return;
+    lastNotifFetch = Date.now();
+    if (r.now) srvOff = r.now - Date.now();
+    let changed = false;
+    if (r.same) { const keep = notifs.filter(n => n.ts > Date.now() + srvOff - NOTIF_TTL); changed = keep.length !== notifs.length; notifs = keep; }
+    else {
+      const list = (r.data || []).map(n => ({ ...n, isNew: n.isNew && !seenIds.has(n.id) }));
+      changed = list.map(n => n.id).join() !== notifs.map(n => n.id).join(); notifs = list; notifV = r.v;
+    }
+    updateNotifBadge();
+    if ($('viewNotif').classList.contains('active') && (changed || notifs.some(n => n.isNew))) showNotifView();
+  } finally { notifBusy = false; }
+}
+async function loadNotifView() { showNotifView(); if (Date.now() - lastNotifFetch > 20000) await loadNotifs(true); }
+async function clearNotifs() {
+  if (!notifs.length) return alert('No notifications to clear.');
+  if (!confirm('Clear all notifications?')) return;
+  const r = await api('clearNotifs');
+  if (r.success) { notifs = []; updateNotifBadge(); renderNotifs(); } else alert(r.message || 'Could not clear. Please try again.');
+}
+function startNotifPoll() {
+  if (notifTimer) return;
+  setTimeout(() => loadNotifs(true, true), 1200);       // after the first screen is drawn, so login / booking stay as fast as before
+  notifTimer = setInterval(() => { if (document.visibilityState === 'visible' && role === 'student') loadNotifs(false, true); }, 75000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && role === 'student') loadNotifs(false, true); });
 }
 
 /* cancel dropdown: ONLY upcoming sessions; those inside the 10-hour window are shown but disabled */
