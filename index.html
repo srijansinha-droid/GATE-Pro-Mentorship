@@ -6,7 +6,7 @@
 <title>GATE Pro Mentorship</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--primary:#6366f1;--primary-hover:#4f46e5;--success:#10b981;--success-hover:#059669;--card-bg:rgba(255,255,255,.95);--text-main:#1e293b;--text-muted:#64748b;--sidebar-bg:#1e293b}
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif}
@@ -16,7 +16,9 @@ body{background-color:#0f172a;display:flex;justify-content:center;align-items:ce
 .bg-blur{z-index:-3;background:#0f172a url('bg.jpg.png') center center/cover no-repeat;-webkit-filter:blur(18px) brightness(.85);filter:blur(18px) brightness(.85);-webkit-transform:scale(1.08);transform:scale(1.08)}
 .bg-main{z-index:-2;background:url('bg.jpg.png') center center/contain no-repeat}
 body::before{content:"";position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,.45);z-index:-1;pointer-events:none}
-/* phones / tablets: the WHOLE picture stays visible (no zoom / no crop), sharp, centred; blurred copy fills the empty space around it */
+/* SPEED: once the dashboard is open the heavy background layers are hidden (on every device) - scrolling and clicks stay smooth */
+body.in-app .bg-blur,body.in-app .bg-main{display:none}
+body.in-app::before{display:none}
 @media (max-width:900px),(orientation:portrait){
   .bg-blur{-webkit-filter:blur(12px) brightness(.8);filter:blur(12px) brightness(.8)}
   .bg-main{background-position:center center;background-size:contain;background-repeat:no-repeat}
@@ -83,6 +85,9 @@ th{background:#f8fafc;color:#64748b;font-weight:600}
 .bulkbar .cnt{font-weight:600;color:#3730a3;font-size:13px;margin-right:6px}
 .addbox{background:#f8fafc;border:1px dashed #94a3b8;border-radius:10px;padding:15px;margin-bottom:20px}
 .addbox h4{margin-bottom:10px;font-size:14px}
+.days{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 10px;font-size:13px;color:#334155}
+.days label{display:inline-flex;align-items:center;gap:5px;margin:0;font-size:13px;font-weight:500;color:#334155;text-transform:none;cursor:pointer}
+.days input{width:auto;padding:0}
 .notice-banner{background:#e0e7ff;color:#3730a3;padding:10px;border-radius:8px;text-align:center;margin-bottom:15px;font-weight:500;font-size:14px;display:none}
 .notice-banner a{color:#4338ca;font-weight:700;text-decoration:underline}
 .chip{background:#e2e8f0;padding:5px 10px;border-radius:5px;font-size:13px;display:flex;gap:8px;align-items:center}
@@ -119,8 +124,6 @@ small{color:#64748b}
 .ntime{font-size:11px;color:#94a3b8;text-align:right;margin-top:4px}
 @media(max-width:768px){
   body{padding:10px;align-items:flex-start}
-  /* speed: once the dashboard is open the blurred background is hidden on phones (the heavy blur filter made scrolling slow) */
-  body.in-app .bg-blur{display:none}
   .container{padding:25px;margin:auto}
   #dashboardLayout{flex-direction:column;height:auto;min-height:calc(100dvh - 20px)}
   .sidebar{width:100%;border-bottom:1px solid #334155}
@@ -189,7 +192,7 @@ small{color:#64748b}
   <p style="margin-top:14px">The session link will be visible in My Scheduled Sessions <b id="succLink">15</b> minutes before your scheduled time.</p>
   <p>Please click on Join at your scheduled time to attend the session.</p>
   <p>Once the link is updated, you will also be notified in the Close Faculty Group.</p>
-  <p>You will get 3 booking chances per month.</p>
+  <p>You will get <b id="succLimit">3</b> booking chances per month<span id="succLimitCat"></span>.</p>
   <p>You can make your next booking after <b id="succGap">10</b> days.</p>
   <p>Note: Please make sure to join the session on time. 😊</p>
   <button class="btn btn-primary" onclick="document.getElementById('bookingSuccessModal').style.display='none'">Got it</button>
@@ -242,7 +245,7 @@ small{color:#64748b}
   <h2 style="text-align:left">Delete Selected Users</h2>
   <p style="font-size:14px;margin-bottom:12px;color:#991b1b;font-weight:600" id="bulkDelInfo"></p>
   <div style="background:#fef3c7;color:#92400e;padding:10px;border-radius:8px;font-size:12px;line-height:1.5;margin-bottom:12px">
-    <b>Optional – protect users:</b> upload a CSV of users you do NOT want deleted (columns: <b>User ID, Phone Number, Branch, Target Year</b>). Any selected user found in this file will be kept.
+    <b>Optional – protect users:</b> upload a CSV of users you do NOT want deleted (columns: <b>User ID, Phone Number, Branch, Target Year, Category</b>). Any selected user found in this file will be kept.
   </div>
   <input type="file" id="protectFile" accept=".csv" style="width:100%;padding:8px;border:1px dashed #f59e0b;border-radius:8px" onchange="$('protectResult').innerHTML=''">
   <div id="protectResult" class="vres" style="display:none"></div>
@@ -390,26 +393,47 @@ small{color:#64748b}
       <!-- ===== SLOTS ===== -->
       <div id="viewSlots" class="view-section"><div class="card">
         <div class="addbox">
-          <h4>➕ Add a Particular Slot</h4>
+          <h4>➕ Add a Particular Slot / Weekly &amp; Monthly Planner</h4>
           <div class="input-row">
             <div><label>Faculty</label><select id="slotFac"><option value="">Select Faculty</option></select></div>
-            <div><label>Date</label><input type="date" id="slotDate"></div>
+            <div><label>From Date</label><input type="date" id="slotDate"></div>
+            <div><label>To Date (optional)</label><input type="date" id="slotDateTo"></div>
             <div><label>Time</label><input type="time" id="slotTime"></div>
             <div><label>Capacity (optional)</label><input type="number" id="slotCap" min="0" placeholder="Default"></div>
           </div>
-          <button class="btn btn-success" style="width:200px" onclick="run(this,addSlotAdmin)">Add Slot</button>
+          <div class="days">
+            <b>Only on these days (optional):</b>
+            <label><input type="checkbox" class="dchk" value="1"> Mon</label>
+            <label><input type="checkbox" class="dchk" value="2"> Tue</label>
+            <label><input type="checkbox" class="dchk" value="3"> Wed</label>
+            <label><input type="checkbox" class="dchk" value="4"> Thu</label>
+            <label><input type="checkbox" class="dchk" value="5"> Fri</label>
+            <label><input type="checkbox" class="dchk" value="6"> Sat</label>
+            <label><input type="checkbox" class="dchk" value="0"> Sun</label>
+          </div>
+          <p class="lock-note">One click creates this time slot on <b>every day from From Date to To Date</b>. Leave To Date empty for a single day. Leave all days unticked = every day of the range. Students of that faculty's category / branch get a notification.</p>
+          <button class="btn btn-success" style="width:200px" onclick="run(this,addSlotAdmin)">Add Slot(s)</button>
         </div>
         <h3 style="margin-bottom:15px">Upload Slots CSV</h3>
-        <p style="font-size:13px;margin-bottom:10px;color:#64748b">Format: <b>Faculty Name, Branch, Date (DD/MM/YYYY), Slot1, Slot2, Slot3...</b> (faculty must already be in Faculty List)</p>
+        <p style="font-size:13px;margin-bottom:10px;color:#64748b">Format: <b>Faculty Name, Category, Branch, From Date (DD/MM/YYYY), To Date (DD/MM/YYYY), Slot1, Slot2, Slot3...</b> (faculty must already be in Faculty List). To Date empty = only that one day; every slot time is created on every day from From Date to To Date. Branch can be empty if the category has no branches. The old format <i>Faculty Name, Branch, Date, Slot1...</i> still works.</p>
         <input type="file" id="slotsFile" accept=".csv" style="margin-bottom:15px;padding:10px;border:1px dashed #6366f1;border-radius:8px;width:100%">
         <button class="btn btn-primary" style="width:200px;margin-bottom:30px" onclick="run(this,()=>uploadCSV('slotsFile','uploadSlots',loadSlotsAdmin))">Upload File</button>
         <h4 style="margin-bottom:12px">Existing Slots &amp; Bookings</h4>
+        <div class="filters">
+          <select id="slotFilterCat" onchange="applySlotFilter()"><option value="">All Categories</option></select>
+          <select id="slotFilterBr" onchange="applySlotFilter()"><option value="">All Branches</option></select>
+          <select id="slotFilterFac" onchange="applySlotFilter()"><option value="">All Faculties</option></select>
+          <input type="date" id="slotFilterFrom" title="From date" onchange="applySlotFilter()">
+          <input type="date" id="slotFilterTo" title="To date" onchange="applySlotFilter()">
+          <button class="btn btn-gray sm" style="padding:8px 16px" onclick="run(this,resetSlotFilter)">Reset</button>
+          <small id="slotShown"></small>
+        </div>
         <div class="bulkbar">
           <span class="cnt" id="slotSelCount">0 selected</span>
           <button class="btn btn-danger sm" style="padding:7px 12px" onclick="run(this,bulkDeleteSlotsUI)">🗑 Delete Selected Slots</button>
-          <small>Tick slots for bulk delete, or use "Del Slot" on a row for a single slot.</small>
+          <small>The top checkbox ticks <b>all slots matching the filter</b> (also on later pages). Changing a filter clears the ticks.</small>
         </div>
-        <div class="table-container"><table><thead><tr><th style="width:30px"><input type="checkbox" id="selectAllSlots" onchange="toggleAllSlots(this)"></th><th>Faculty</th><th>Date</th><th>Time Slot</th><th>Booked</th><th>Capacity (Editable)</th><th>Action</th></tr></thead><tbody id="adminSlotsBody"></tbody></table></div>
+        <div class="table-container"><table><thead><tr><th style="width:30px"><input type="checkbox" id="selectAllSlots" onchange="toggleAllSlots(this)"></th><th>Faculty</th><th>Category</th><th>Date</th><th>Time Slot</th><th>Booked</th><th>Capacity (Editable)</th><th>Action</th></tr></thead><tbody id="adminSlotsBody"></tbody></table></div>
       </div></div>
 
       <!-- ===== USERS ===== -->
@@ -432,11 +456,18 @@ small{color:#64748b}
         <button class="btn btn-success" style="width:200px;margin-bottom:30px" onclick="run(this,()=>uploadCSV('usersFile','uploadUsers',loadUsersAdmin))">Upload Users</button>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px"><h4>Registered Users</h4>
           <input type="text" id="searchUserAdmin" placeholder="Search User ID / Phone / Name..." oninput="debUsers()" style="padding:8px;border:1px solid #ccc;border-radius:5px"></div>
+        <div class="filters">
+          <select id="usrFilterBr" onchange="applyUserFilter()"><option value="">All Branches</option></select>
+          <select id="usrFilterYr" onchange="applyUserFilter()"><option value="">All Target Years</option></select>
+          <select id="usrFilterCat" onchange="applyUserFilter()"><option value="">All Enrolled Categories</option></select>
+          <button class="btn btn-gray sm" style="padding:8px 16px" onclick="run(this,resetUserFilter)">Reset</button>
+          <small id="userShown"></small>
+        </div>
         <p class="lock-note">Category column = enrolled categories (more than one separated by comma, e.g. <b>GATE, ESE</b>). Edit and press Save to change.</p>
         <div class="bulkbar">
           <span class="cnt" id="userSelCount">0 selected</span>
           <button class="btn btn-danger sm" style="padding:7px 12px" onclick="run(this,openBulkDelUsers)">🗑 Delete Selected Users</button>
-          <small>Tick users for bulk delete, or use "Del" on a row for a single user.</small>
+          <small>The top checkbox ticks <b>all users matching the filter</b>. Changing a filter / search clears the ticks. Use "Del" on a row for a single user.</small>
         </div>
         <div class="table-container"><table><thead><tr><th style="width:30px"><input type="checkbox" id="selectAllUsers" onchange="toggleAllUsers(this)"></th><th>User ID</th><th>Phone</th><th>Branch</th><th>Name</th><th>Target Year</th><th>Enrolled Category</th><th>Status</th><th>Action</th></tr></thead><tbody id="adminUsersBody"></tbody></table></div>
       </div></div>
@@ -444,14 +475,21 @@ small{color:#64748b}
       <!-- ===== SETTINGS ===== -->
       <div id="viewSettings" class="view-section"><div class="card">
         <h3 style="margin-bottom:15px">System Settings</h3>
-        <div class="input-row"><div><label>Monthly Limit</label><input type="number" id="setLimit" min="0"></div><div><label>Default Slot Capacity</label><input type="number" id="setCapacity" min="1"></div><div><label>Booking Gap (Days)</label><input type="number" id="setGap" min="0" max="365"></div><div><label>Link Visible Before (Minutes)</label><input type="number" id="setLinkBefore" min="0" max="1440"></div></div>
-        <p style="font-size:12px;color:#64748b;margin:-5px 0 15px">Link Visible Before: the meeting link becomes visible to the student this many minutes before the scheduled session time (default 15).</p>
+        <div class="input-row"><div><label>Global Monthly Limit</label><input type="number" id="setLimit" min="0"></div><div><label>Default Slot Capacity</label><input type="number" id="setCapacity" min="1"></div><div><label>Booking Gap (Days)</label><input type="number" id="setGap" min="0" max="365"></div><div><label>Link Visible Before (Minutes)</label><input type="number" id="setLinkBefore" min="0" max="1440"></div></div>
+        <p style="font-size:12px;color:#64748b;margin:-5px 0 15px">Global Monthly Limit is used for every category that has no own limit below. Link Visible Before: the meeting link becomes visible to the student this many minutes before the scheduled session time (default 15).</p>
         <div class="input-row"><div><label>Telegram Link</label><input type="text" id="setTelegram" placeholder="https://t.me/..."></div></div>
         <div class="input-row main-only"><div><label>Admin ID</label><input type="text" id="setAdminId"></div><div><label>Admin Phone</label><input type="text" id="setAdminPhone"></div><div><label>Admin Security Code</label><input type="text" id="setAdminCode"></div></div>
         <div class="input-row"><div><label>Report Email</label><input type="email" id="setReportEmail" placeholder="admin@example.com"></div><div><label>Daily Report Enabled</label><select id="setReportEnabled"><option value="true">Yes</option><option value="false">No</option></select></div></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
           <button class="btn btn-success" style="width:200px" onclick="run(this,saveSettings)">Save Settings</button>
           <button class="btn btn-primary" style="width:200px" onclick="run(this,runReportNow)">📧 Send Report Now</button>
+        </div>
+
+        <div style="margin-top:30px;padding-top:20px;border-top:1px solid #e2e8f0">
+          <h3 style="margin-bottom:5px">🎯 Category-wise Monthly Limit</h3>
+          <p style="font-size:12px;color:#64748b;margin-bottom:12px">Set how many bookings a student can make <b>per month in each category</b>. Leave a box <b>blank</b> to use the Global Monthly Limit. Any category you add later appears here automatically. Use the button below to save (separate from Save Settings).</p>
+          <div class="table-container"><table><thead><tr><th>Category</th><th>Monthly Limit</th><th>Applied Limit</th></tr></thead><tbody id="catLimitBody"></tbody></table></div>
+          <button class="btn btn-success" style="width:220px;margin-top:12px" onclick="run(this,saveCatLimits)">Save Category Limits</button>
         </div>
 
         <div style="margin-top:30px;padding-top:20px;border-top:1px solid #e2e8f0">
@@ -522,9 +560,10 @@ let token = null, role = null, isMain = false, master = null, dash = null, dashA
 let adminBookingsList = [], students = [], slotsAdmin = [], usersAdmin = [], facSlots = [], utilData = [];
 let selectedBookings = new Set(), selectedSlots = new Set(), selectedUsers = new Set(), protectIds = new Set(), adminTriggerPhone = '';
 // big admin tables only draw the first PAGE rows (keeps the page fast); "Show more" draws the next PAGE
-const PAGE = 200, lim = { book: PAGE, stu: PAGE, usr: PAGE };
+const PAGE = 200, lim = { book: PAGE, stu: PAGE, usr: PAGE, slot: PAGE };
 let gapDays = 10, linkBefore = 15, joinBid = '', tBook = 0, tStu = 0, tUsr = 0, tSlot = 0, masterAt = 0, masterP = null;
 const PRE = {};   // requests started in parallel with the session check on page reload
+const slotCache = {};   // student side: slots of a faculty are reused for 60 s (server still re-checks on booking)
 
 // ---------- CATEGORY LOCK (student) ----------
 // enrolled = categories the admin enrolled this student in; unlocked = categories whose lock admin removed (open for everyone)
@@ -547,8 +586,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const digits = s => String(s || '').replace(/\D/g, '').slice(-10);
 const dateOk = d => d && !isNaN(new Date(d));
 const deb = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };   // speed: search boxes wait until typing pauses
-const debUsers = deb(() => { lim.usr = PAGE; renderUsersAdminTable(); }, 220);
+const debUsers = deb(() => { selectedUsers.clear(); $('selectAllUsers').checked = false; lim.usr = PAGE; renderUsersAdminTable(); }, 220);
 const moreRow = (cols, key, total, shown) => `<tr class="more-row"><td colspan="${cols}"><button class="btn btn-primary sm" style="padding:7px 16px" data-act="more" data-id="${key}">Show more (${total - shown} remaining)</button></td></tr>`;
+const splitCats = v => String(v || '').split(/[,;|]/).map(s => s.trim()).filter(Boolean);
+const uniq = arr => [...new Set(arr.filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b)));
 
 /* ---------- frontend error reporting (goes to the daily report with function + line) ---------- */
 let _logging = false;
@@ -613,6 +654,7 @@ window.onload = async function () {
 };
 function showLogin() { $('bootLoader').style.display = 'none'; $('loginSection').style.display = 'flex'; }
 
+// res may already carry master (lists) and dash (dashboard) - login and saveProfile answers do - so no extra calls are needed
 async function afterAuth(res) {
   if (res.role !== 'admin' && res.role !== 'student') { clearSession(); return showLogin(); }
   role = res.role; isMain = !!res.main;
@@ -621,9 +663,15 @@ async function afterAuth(res) {
   $('adminMenus').style.display = 'none'; $('studentMenus').style.display = 'none'; $('dashboardLayout').style.display = 'none';
   document.body.classList.remove('in-app');
   dash = null; dashAt = 0;
+  if (res.master) { master = res.master; masterAt = Date.now(); fillMasterUI(); }
+  if (role === 'student' && res.dash && res.dash.success) {
+    dash = res.dash; dashAt = Date.now(); setAccess(res.dash);
+    if (res.dash.linkBefore != null) linkBefore = res.dash.linkBefore;
+    if (res.dash.gapDays != null) gapDays = res.dash.gapDays;
+  }
   $('bootLoader').style.display = 'none'; $('loginSection').style.display = 'none';
   if (role === 'student' && !(res.profile && res.profile.isComplete)) {
-    await loadMaster(); $('profileModal').style.display = 'flex'; return;
+    await loadMaster(); preselectProfCategory(); $('profileModal').style.display = 'flex'; return;
   }
   $('displayName').innerText = role === 'admin' ? (res.name || 'Admin') : (res.name || (res.profile && res.profile.name) || 'Student');
   $('dashboardLayout').style.display = 'flex';
@@ -678,6 +726,13 @@ function onProfCategory() {
   if (c && !catOk(c)) { $('profCategory').value = ''; showLock(profLockText()); }
   syncProfBranch();
 }
+// a student enrolled in exactly one category gets it selected automatically (fewer clicks)
+function preselectProfCategory() {
+  if (access.enrolled.length === 1 && master && master.categories) {
+    const c = master.categories.find(x => x.toLowerCase() === access.enrolled[0].toLowerCase());
+    if (c && !$('profCategory').value) { $('profCategory').value = c; syncProfBranch(); }
+  }
+}
 async function submitProfile() {
   const data = { name: $('profName').value.trim(), branch: $('profBranch').value, category: $('profCategory').value, batch: $('profBatch').value.trim(), year: $('profYear').value, phone: $('profPhone').value.trim() };
   if (!data.category) return showLock(profLockText());
@@ -688,7 +743,8 @@ async function submitProfile() {
   if (data.name.length < 2) return alert('Please enter your full name.');
   if (master && master.categories && !master.categories.includes(data.category)) return alert('Please select a valid category from the list.');
   const res = await api('saveProfile', data);
-  if (res.success) { $('profileModal').style.display = 'none'; const s = await api('session'); if (s.success) afterAuth(s); }
+  // the answer already carries profile + dashboard -> straight into the dashboard (no extra session call)
+  if (res.success) { $('profileModal').style.display = 'none'; afterAuth(res); }
   else if (res.lock) showLock(res.message);
   else alert(res.message);
 }
@@ -725,12 +781,17 @@ const syncAddUserBranch = () => syncBranchBox('addUBranch', 'addUBranchGroup', $
 
 function fillMasterUI() {
   const cats = master.categories, brs = master.branches, facs = master.faculties, yrs = master.targetYears || [];
-  opts('facCategory', cats, 'Select'); opts('category', cats, 'Select Category'); opts('filterCategory', cats, 'All Categories');
+  opts('category', cats, 'Select Category'); opts('profYear', yrs, 'Target Year *'); opts('profCategory', cats, 'Select Category *');
+  syncBookBranch(); syncProfBranch();
+  if (role === 'student') { filterFaculty(); return; }     // students do not need any of the admin lists (faster)
+  opts('facCategory', cats, 'Select'); opts('filterCategory', cats, 'All Categories');
   opts('filterBranch', brs, 'All Branches'); opts('searchStudentBranch', brs, 'All Branches');
-  opts('searchStudentCategory', cats, 'All Categories'); opts('profYear', yrs, 'Target Year *'); opts('profCategory', cats, 'Select Category *'); opts('addUCategory', cats, 'Select Category');
-  syncFacBranch(); syncBookBranch(); syncProfBranch(); syncAddUserBranch();
+  opts('searchStudentCategory', cats, 'All Categories'); opts('addUCategory', cats, 'Select Category');
+  syncFacBranch(); syncAddUserBranch();
   const facNames = [...new Set(facs.map(f => f.name))];
   opts('filterFaculty', facNames, 'All Faculties'); opts('slotFac', facNames, 'Select Faculty');
+  fillSlotFilters(); fillUserFilters();
+  if (role !== 'admin') return;
   const unassigned = (master.branchList || []).filter(b => !b.category).map(b => b.name);
   $('categoryList').innerHTML = cats.map(c => {
     const bl = brFor(c);
@@ -740,7 +801,6 @@ function fillMasterUI() {
   }).join('') + (unassigned.length ? `<div class="addbox"><b>Unassigned (old) branches</b><p style="font-size:12px;color:#64748b;margin:6px 0 10px">These are not shown to students. Use ✎ to assign a category, or ✕ to delete.</p><div style="display:flex;flex-wrap:wrap;gap:8px">${unassigned.map(b => `<span class="chip">${esc(b)} <button class="ed" data-act="assignBr" data-id="${esc(b)}">✎</button><button data-act="delBr" data-id="${esc(b)}" data-cat="">✕</button></span>`).join('')}</div></div>` : '');
   $('yearList').innerHTML = yrs.map(y => `<span class="chip">${esc(y)} <button class="ed" title="Change" data-act="editYear" data-id="${esc(y)}">✎</button><button data-act="delYear" data-id="${esc(y)}">✕</button></span>`).join('');
   $('facultyListBody').innerHTML = facs.map(f => `<tr><td>${esc(f.name)}</td><td>${esc(f.branch) || '-'}</td><td>${esc(f.category)}</td><td><button class="btn btn-danger sm" data-act="delFac" data-id="${esc(f.name)}">Remove</button></td></tr>`).join('');
-  if (role === 'student') filterFaculty();
 }
 
 /* ---------- navigation ---------- */
@@ -757,7 +817,8 @@ async function switchView(id, btn) {
               viewAddMaster: () => loadMaster(), viewAddFaculty: () => loadMaster() };
   if (L[id]) {
     // if the table already has data, show it at once (no loading overlay) and refresh it quietly in the background
-    const warm = (id === 'viewAllBookings' && adminBookingsList.length) || (id === 'viewKnowStudents' && students.length) || (id === 'viewSlots' && slotsAdmin.length) || (id === 'viewUsersCSV' && usersAdmin.length) || id === 'viewNotif';
+    const warm = (id === 'viewAllBookings' && adminBookingsList.length) || (id === 'viewKnowStudents' && students.length) || (id === 'viewSlots' && slotsAdmin.length) || (id === 'viewUsersCSV' && usersAdmin.length) || id === 'viewNotif'
+      || ((id === 'viewMySchedule' || id === 'viewCancel' || id === 'viewBook') && dash && Date.now() - dashAt < 20000);
     if (!warm) pageLoading(true);
     try { await L[id](); } finally { if (!warm) pageLoading(false); }
   }
@@ -772,7 +833,7 @@ const ACTIONS = {
     $('joinInfo').innerText = x ? `${x.faculty} | ${x.date} ${x.time}` : '';
     $('joinModal').style.display = 'flex';
   },
-  more: async (b, id) => { lim[id] += PAGE; ({ book: renderAdminTable, stu: renderStudentsTable, usr: renderUsersAdminTable })[id](); },
+  more: async (b, id) => { lim[id] += PAGE; ({ book: renderAdminTable, stu: renderStudentsTable, usr: renderUsersAdminTable, slot: renderSlotsAdminTable })[id](); },
   delCat: async (b, id) => { if (!confirm('Remove Category "' + id + '" and all its branches?')) return; const r = await api('removeCategory', { catName: id }); alert(r.message); await loadMaster(true); },
   addBr: async (b, id) => { const v = b.parentElement.querySelector('input').value.trim(); if (!v) return alert('Enter a branch name'); const r = await api('addBranch', { branchName: v, catName: id }); alert(r.message); await loadMaster(true); },
   delBr: async (b, id) => { if (!confirm('Remove Branch?')) return; const r = await api('removeBranch', { branchName: id, catName: b.dataset.cat || '' }); alert(r.message); await loadMaster(true); },
@@ -1001,23 +1062,51 @@ async function addFac() {
 }
 
 /* ---------- admin: slots ---------- */
-async function loadSlotsAdmin(useCache) { if (useCache === true && slotsAdmin.length && Date.now() - tSlot < 30000) { renderSlotsAdminTable(); return; } const r = await api('getSlotsAdmin'); if (r.success) { tSlot = Date.now(); slotsAdmin = r.data; selectedSlots.clear(); $('selectAllSlots').checked = false; renderSlotsAdminTable(); } }
+async function loadSlotsAdmin(useCache) {
+  if (useCache === true && slotsAdmin.length && Date.now() - tSlot < 30000) { renderSlotsAdminTable(); return; }
+  const r = await api('getSlotsAdmin');
+  if (r.success) { tSlot = Date.now(); slotsAdmin = r.data; selectedSlots.clear(); $('selectAllSlots').checked = false; lim.slot = PAGE; fillSlotFilters(); renderSlotsAdminTable(); }
+}
 const slotSig = s => `${s.faculty}|${s.date}|${s.time}`;
 function updateSlotCount() { $('slotSelCount').innerText = selectedSlots.size + ' selected'; }
+// filter lists = everything in master data + everything that really exists in the slots
+function fillSlotFilters() {
+  if (!master) return;
+  opts('slotFilterCat', uniq([...(master.categories || []), ...slotsAdmin.map(s => s.category)]), 'All Categories');
+  opts('slotFilterBr', uniq([...(master.branches || []), ...slotsAdmin.map(s => s.branch)]), 'All Branches');
+  opts('slotFilterFac', uniq([...(master.faculties || []).map(f => f.name), ...slotsAdmin.map(s => s.faculty)]), 'All Faculties');
+}
+function filteredSlots() {
+  const c = $('slotFilterCat').value, b = $('slotFilterBr').value, f = $('slotFilterFac').value, fd = $('slotFilterFrom').value, td = $('slotFilterTo').value;
+  return slotsAdmin.filter(s => {
+    if (c && s.category !== c) return false;
+    if (b && s.branch !== b) return false;
+    if (f && s.faculty !== f) return false;
+    if (fd || td) { const d = dmy2ymd(s.date); if (fd && d < fd) return false; if (td && d > td) return false; }
+    return true;
+  });
+}
+// a changed filter clears the ticks, so slots that are no longer visible can never be deleted by mistake
+function applySlotFilter() { selectedSlots.clear(); $('selectAllSlots').checked = false; lim.slot = PAGE; renderSlotsAdminTable(); }
+async function resetSlotFilter() { ['slotFilterCat', 'slotFilterBr', 'slotFilterFac', 'slotFilterFrom', 'slotFilterTo'].forEach(id => $(id).value = ''); applySlotFilter(); }
 function renderSlotsAdminTable() {
-  $('adminSlotsBody').innerHTML = slotsAdmin.map(s => {
+  const all = filteredSlots(), list = all.slice(0, lim.slot);
+  $('adminSlotsBody').innerHTML = list.map(s => {
     const sig = esc(slotSig(s)), full = s.booked >= s.capacity;
     return `<tr><td><input type="checkbox" class="slot-chk" data-sig="${sig}" ${selectedSlots.has(slotSig(s)) ? 'checked' : ''} onchange="toggleSlotSel(this)"></td>
-      <td>${esc(s.faculty)}<br><small>${esc(s.branch)}</small></td><td>${esc(s.date)}</td><td>${esc(s.time)}</td>
+      <td>${esc(s.faculty)}<br><small>${esc(s.branch)}</small></td><td>${esc(s.category) || '-'}</td><td>${esc(s.date)}</td><td>${esc(s.time)}</td>
       <td><span class="slot-stat-badge ${full ? 'stat-full' : 'stat-available'}">${s.booked} Booked</span></td>
       <td><input type="number" min="0" value="${s.capacity}" class="cap-input"> <button class="btn btn-success sm" data-act="saveCap" data-row="${s.row}" data-sig="${sig}">Save</button></td>
       <td><button class="btn btn-danger sm" data-act="delSlot" data-row="${s.row}" data-sig="${sig}">Del Slot</button></td></tr>`;
-  }).join('');
+  }).join('') + (all.length > list.length ? moreRow(8, 'slot', all.length, list.length) : '');
+  $('slotShown').innerText = `Showing ${list.length} of ${all.length} matching slot(s) (total ${slotsAdmin.length})`;
   updateSlotCount();
 }
 function toggleSlotSel(cb) { if (cb.checked) selectedSlots.add(cb.dataset.sig); else selectedSlots.delete(cb.dataset.sig); updateSlotCount(); }
+// ticks / unticks EVERY slot that matches the current filter (not only the rows drawn on screen)
 function toggleAllSlots(cb) {
-  document.querySelectorAll('.slot-chk').forEach(el => { el.checked = cb.checked; if (cb.checked) selectedSlots.add(el.dataset.sig); else selectedSlots.delete(el.dataset.sig); });
+  filteredSlots().forEach(s => { if (cb.checked) selectedSlots.add(slotSig(s)); else selectedSlots.delete(slotSig(s)); });
+  document.querySelectorAll('.slot-chk').forEach(el => { el.checked = cb.checked; });
   updateSlotCount();
 }
 async function bulkDeleteSlotsUI() {
@@ -1027,11 +1116,15 @@ async function bulkDeleteSlotsUI() {
   if (!confirm(`Delete ${items.length} selected slot(s)?` + (withBookings ? `\n\nWarning: ${withBookings} of them already have bookings (bookings stay, but the slot disappears).` : ''))) return;
   const r = await api('bulkDeleteSlots', { items }); alert(r.message); await loadSlotsAdmin();
 }
+// SLOT PLANNER: one click creates the slot on every day from From Date to To Date (optionally only on the ticked weekdays)
 async function addSlotAdmin() {
-  const f = $('slotFac').value, d = $('slotDate').value, t = $('slotTime').value;
-  if (!f || !d || !t) return alert('Select faculty, date and time.');
-  const r = await api('addSlot', { faculty: f, date: d, time: t, capacity: $('slotCap').value });
-  alert(r.message); if (r.success) { $('slotTime').value = ''; $('slotCap').value = ''; await loadSlotsAdmin(); }
+  const f = $('slotFac').value, d = $('slotDate').value, d2 = $('slotDateTo').value, t = $('slotTime').value;
+  if (!f || !d || !t) return alert('Select faculty, From Date and time.');
+  if (d2 && d2 < d) return alert('To Date cannot be before From Date.');
+  const days = [...document.querySelectorAll('.dchk:checked')].map(x => Number(x.value));
+  const r = await api('addSlot', { faculty: f, date: d, dateTo: d2, time: t, capacity: $('slotCap').value, days: days.length === 7 ? [] : days });
+  alert(r.message);
+  if (r.success) { $('slotTime').value = ''; $('slotCap').value = ''; await loadSlotsAdmin(); }
 }
 
 /* ---------- CSV upload with a centre progress box (0 - 100 %) ---------- */
@@ -1049,7 +1142,7 @@ async function uploadCSV(inputId, action, after) {
   const hdr = isSlots ? /faculty|name/i : /user|id/i;
   const start = lines.length && hdr.test(lines[0].split(/[,;\t]/)[0]) ? 1 : 0, rows = lines.slice(start), total = rows.length;
   if (!total) return alert('The file has no data rows.');
-  const SIZE = isSlots ? 50 : 300;
+  const SIZE = isSlots ? 25 : 300;      // a slot row can expand into many days (From - To), so fewer rows per part
   let added = 0, updated = 0, skipped = 0, why = [], failMsg = '';
   showProg(title, 0, `0 / ${total} rows processed`);
   for (let i = 0; i < total; i += SIZE) {
@@ -1068,11 +1161,32 @@ async function uploadCSV(inputId, action, after) {
 }
 
 /* ---------- admin: users ---------- */
-async function loadUsersAdmin(useCache) { if (useCache === true && usersAdmin.length && Date.now() - tUsr < 30000) { renderUsersAdminTable(); return; } const r = await api('getUsersAdmin'); if (r.success) { tUsr = Date.now(); usersAdmin = r.data; const ids = new Set(usersAdmin.map(u => u.id)); selectedUsers.forEach(i => { if (!ids.has(i)) selectedUsers.delete(i); }); $('selectAllUsers').checked = false; lim.usr = PAGE; renderUsersAdminTable(); } }
-function filteredUsers() {
-  const q = $('searchUserAdmin').value.toLowerCase();
-  return usersAdmin.filter(u => u.id.toLowerCase().includes(q) || u.phone.includes(q) || u.name.toLowerCase().includes(q));
+async function loadUsersAdmin(useCache) {
+  if (useCache === true && usersAdmin.length && Date.now() - tUsr < 30000) { renderUsersAdminTable(); return; }
+  const r = await api('getUsersAdmin');
+  if (r.success) {
+    tUsr = Date.now(); usersAdmin = r.data;
+    const ids = new Set(usersAdmin.map(u => u.id)); selectedUsers.forEach(i => { if (!ids.has(i)) selectedUsers.delete(i); });
+    $('selectAllUsers').checked = false; lim.usr = PAGE; fillUserFilters(); renderUsersAdminTable();
+  }
 }
+// filter lists = master data + what the users really have
+function fillUserFilters() {
+  if (!master) return;
+  opts('usrFilterBr', uniq([...(master.branches || []), ...usersAdmin.map(u => u.branch)]), 'All Branches');
+  opts('usrFilterYr', uniq([...(master.targetYears || []), ...usersAdmin.map(u => u.year)]), 'All Target Years');
+  opts('usrFilterCat', uniq([...(master.categories || []), ...usersAdmin.flatMap(u => splitCats(u.category))]), 'All Enrolled Categories');
+}
+function filteredUsers() {
+  const q = $('searchUserAdmin').value.trim().toLowerCase(), br = $('usrFilterBr').value, yr = $('usrFilterYr').value, cat = $('usrFilterCat').value.toLowerCase();
+  return usersAdmin.filter(u =>
+    (!q || u.id.toLowerCase().includes(q) || u.phone.includes(q) || u.name.toLowerCase().includes(q)) &&
+    (!br || u.branch === br) && (!yr || u.year === yr) &&
+    (!cat || splitCats(u.category).some(c => c.toLowerCase() === cat)));
+}
+// a changed filter clears the ticks, so users that are no longer visible can never be deleted by mistake
+function applyUserFilter() { selectedUsers.clear(); $('selectAllUsers').checked = false; lim.usr = PAGE; renderUsersAdminTable(); }
+async function resetUserFilter() { ['usrFilterBr', 'usrFilterYr', 'usrFilterCat', 'searchUserAdmin'].forEach(id => $(id).value = ''); applyUserFilter(); }
 function updateUserCount() { $('userSelCount').innerText = selectedUsers.size + ' selected'; }
 function renderUsersAdminTable() {
   const all = filteredUsers(), list = all.slice(0, lim.usr);
@@ -1082,11 +1196,14 @@ function renderUsersAdminTable() {
     <td>${u.blocked ? '<span class="badge bg-blocked">Blocked</span>' : '<span class="badge bg-booked">Active</span>'}</td>
     <td><button class="btn btn-success sm" data-act="saveUser" data-id="${esc(u.id)}">Save</button> <button class="btn btn-danger sm" data-act="delUser" data-id="${esc(u.id)}">Del</button></td></tr>`).join('')
     + (all.length > list.length ? moreRow(9, 'usr', all.length, list.length) : '');
+  $('userShown').innerText = `Showing ${list.length} of ${all.length} matching user(s) (total ${usersAdmin.length})`;
   updateUserCount();
 }
 function toggleUserSel(cb) { if (cb.checked) selectedUsers.add(cb.dataset.id); else selectedUsers.delete(cb.dataset.id); updateUserCount(); }
+// ticks / unticks EVERY user that matches the current filter (not only the rows drawn on screen)
 function toggleAllUsers(cb) {
-  document.querySelectorAll('.usr-chk').forEach(el => { el.checked = cb.checked; if (cb.checked) selectedUsers.add(el.dataset.id); else selectedUsers.delete(el.dataset.id); });
+  filteredUsers().forEach(u => { if (cb.checked) selectedUsers.add(u.id); else selectedUsers.delete(u.id); });
+  document.querySelectorAll('.usr-chk').forEach(el => { el.checked = cb.checked; });
   updateUserCount();
 }
 async function addUserAdmin() {
@@ -1111,6 +1228,7 @@ async function openBulkDelUsers() {
   $('bulkDelInfo').innerText = `${selectedUsers.size} user(s) selected for deletion.`;
   $('bulkDelUsersModal').style.display = 'flex';
 }
+// protect CSV columns: User ID, Phone Number, Branch, Target Year, Category
 async function validateProtect() {
   protectIds = new Set();
   const box = $('protectResult'), f = $('protectFile').files[0]; box.style.display = 'block';
@@ -1127,8 +1245,9 @@ async function validateProtect() {
     if (!selectedUsers.has(u.id)) { notSelected++; return; }
     protectIds.add(u.id);
     if (byId[id] && ph && digits(u.phone) !== ph) warns.push(`${u.id}: phone in file differs from system`);
-    else if (p[2] && u.branch && p[2].toLowerCase() !== u.branch.toLowerCase()) warns.push(`${u.id}: branch in file (${p[2]}) differs from system (${u.branch})`);
-    else if (p[3] && u.year && p[3] !== u.year) warns.push(`${u.id}: target year in file (${p[3]}) differs from system (${u.year})`);
+    if (p[2] && u.branch && p[2].toLowerCase() !== u.branch.toLowerCase()) warns.push(`${u.id}: branch in file (${p[2]}) differs from system (${u.branch})`);
+    if (p[3] && u.year && p[3] !== u.year) warns.push(`${u.id}: target year in file (${p[3]}) differs from system (${u.year})`);
+    if (p[4] && !splitCats(u.category).some(c => c.toLowerCase() === p[4].trim().toLowerCase())) warns.push(`${u.id}: category in file (${p[4]}) is not in system (${u.category || 'none'})`);
   });
   const del = selectedUsers.size - protectIds.size;
   box.innerHTML = `<b>✔ Validated</b><br>🛡 Protected (will NOT be deleted): <b>${protectIds.size}</b><br>🗑 Will be deleted: <b>${del}</b><br>` +
@@ -1151,8 +1270,29 @@ async function loadSettings() {
   $('setLimit').value = r.data.limit; $('setCapacity').value = r.data.capacity; $('setGap').value = r.data.gapDays; $('setLinkBefore').value = r.data.linkBefore; $('setTelegram').value = r.data.telegram;
   if (isMain) { $('setAdminId').value = r.data.adminId; $('setAdminPhone').value = r.data.adminPhone; $('setAdminCode').value = r.data.adminCode; }
   $('setReportEmail').value = r.data.reportEmail || ''; $('setReportEnabled').value = r.data.reportEnabled || 'true';
+  renderCatLimits(r.data.catLimits, r.data.limit);
   renderCatLocks(r.data.unlockedCats);
   if (isMain) await loadCoAdmins();
+}
+// Category-wise monthly limit: blank box = the global limit is used. New categories show up here automatically.
+function renderCatLimits(catLimits, globalLimit) {
+  const cl = catLimits || {}, cats = master && master.categories ? master.categories : [];
+  $('catLimitBody').innerHTML = cats.map(c => {
+    const has = cl[c] !== undefined && cl[c] !== null && cl[c] !== '';
+    return `<tr><td><b>${esc(c)}</b></td>
+      <td><input type="number" min="0" max="1000" class="cell-in cl-in" data-cat="${esc(c)}" value="${has ? esc(cl[c]) : ''}" placeholder="Global (${esc(globalLimit)})" style="width:130px"></td>
+      <td>${has ? `<span class="badge bg-done">${esc(cl[c])} / month</span>` : `<span class="badge bg-pending">Global: ${esc(globalLimit)} / month</span>`}</td></tr>`;
+  }).join('') || '<tr><td colspan="3" style="text-align:center;color:#64748b">No categories added yet</td></tr>';
+}
+async function saveCatLimits() {
+  const limits = {}; let bad = '';
+  document.querySelectorAll('.cl-in').forEach(el => {
+    const v = el.value.trim(); limits[el.dataset.cat] = v;
+    if (v !== '' && (!/^\d+$/.test(v) || Number(v) > 1000)) bad = el.dataset.cat;
+  });
+  if (bad) return alert('Limit for "' + bad + '" must be a whole number (0 or more), or leave it blank to use the global limit.');
+  const r = await api('setCatLimits', { limits }); alert(r.message);
+  if (r.success) { const s = await api('getSettings'); if (s.success) renderCatLimits(s.data.catLimits, s.data.limit); }
 }
 // Category Lock list: every category is LOCKED unless admin removed its lock
 function renderCatLocks(unlocked) {
@@ -1172,6 +1312,7 @@ async function saveSettings() {
     reportEmail: $('setReportEmail').value.trim(), reportEnabled: $('setReportEnabled').value
   });
   alert(r.message);
+  if (r.success) document.querySelectorAll('.cl-in').forEach(el => { el.placeholder = 'Global (' + $('setLimit').value + ')'; });
 }
 async function runReportNow() { const r = await api('runReportNow'); alert(r.message); }
 async function loadCoAdmins() {
@@ -1187,17 +1328,36 @@ async function addCoAdminUI() {
 }
 
 /* ---------- student ---------- */
-// dashboard data is reused for 20 s between tabs; it is cleared (dash=null) after every booking / cancel / status change
+// dashboard data is reused for 20 s between tabs; booking / cancel answers carry a fresh dashboard, so no extra call is needed afterwards
 async function getDash(force) {
   if (!force && dash && Date.now() - dashAt < 20000) return dash;
   const p = PRE.dash; PRE.dash = null;
-  const r = await (p || api('getDashboard')); if (r.success) { dash = r; dashAt = Date.now(); setAccess(r); if (r.linkBefore != null) linkBefore = r.linkBefore; } return dash;
+  const r = await (p || api('getDashboard')); if (r.success) { dash = r; dashAt = Date.now(); setAccess(r); if (r.linkBefore != null) linkBefore = r.linkBefore; if (r.gapDays != null) gapDays = r.gapDays; } return dash;
+}
+function takeDash(r) {          // use the dashboard that came with a booking / cancel answer
+  if (r && r.dash && r.dash.success) { dash = r.dash; dashAt = Date.now(); setAccess(r.dash); if (r.dash.linkBefore != null) linkBefore = r.dash.linkBefore; if (r.dash.gapDays != null) gapDays = r.dash.gapDays; return true; }
+  dash = null; return false;
+}
+// monthly chances shown for the category that is selected (or the student's only enrolled category); global limit otherwise
+function updateChances() {
+  const d = dash; if (!d) return;
+  const c = $('category').value || (access.enrolled.length === 1 ? access.enrolled[0] : '');
+  const key = c && d.catLimits ? Object.keys(d.catLimits).find(k => k.toLowerCase() === c.toLowerCase()) : '';
+  let left, limit, label = '';
+  if (key) { limit = d.catLimits[key]; left = Math.max(0, limit - ((d.used || {})[key] || 0)); label = ' · ' + key; }
+  else { limit = d.limit; left = d.chancesLeft; }
+  $('chancesBadge').innerText = left + '/' + limit + ' Left' + label;
+  $('chancesBadge').className = 'badge ' + (left <= 0 ? 'bg-cancelled' : 'bg-booked');
 }
 async function loadStudentData() {
   const d = await getDash(false); if (!d) return;
   if (d.gapDays != null) gapDays = d.gapDays;
-  $('chancesBadge').innerText = d.chancesLeft + '/' + d.limit + ' Left';
-  $('chancesBadge').className = 'badge ' + (d.chancesLeft <= 0 ? 'bg-cancelled' : 'bg-booked');
+  // a student enrolled in exactly one category gets it selected automatically
+  if (!$('category').value && access.enrolled.length === 1 && master && master.categories) {
+    const c = master.categories.find(x => x.toLowerCase() === access.enrolled[0].toLowerCase());
+    if (c) { $('category').value = c; syncBookBranch(); }
+  }
+  updateChances();
   if (d.telegram && /^https?:\/\//i.test(d.telegram)) {
     $('telegramLinkForm').href = d.telegram; $('telegramLinkQuery').href = d.telegram;
     $('telegramBanner').style.display = 'block'; $('telegramQueryBanner').style.display = 'block';
@@ -1210,7 +1370,7 @@ async function loadStudentData() {
 function onBookCategory() {
   const c = $('category').value;
   if (c && !catOk(c)) { $('category').value = ''; showLock(lockText()); }
-  syncBookBranch(); filterFaculty();
+  syncBookBranch(); filterFaculty(); updateChances();
 }
 function filterFaculty() {
   if (!master) return;
@@ -1221,18 +1381,24 @@ function filterFaculty() {
   if (cur && list.some(f => f.name === cur)) $('faculty').value = cur; else resetSlots();
 }
 function resetSlots() { facSlots = []; $('bookDate').innerHTML = '<option value="">Select Faculty first</option>'; $('timeSlot').innerHTML = '<option value="">Select Date first</option>'; }
-async function fetchSlots() {
-  const f = $('faculty').value; if (!f) return resetSlots();
-  $('bookDate').innerHTML = '<option value="">Loading…</option>';
-  const r = await api('getSlots', { facName: f });
-  if ($('faculty').value !== f) return;
-  if (r.lock) { resetSlots(); $('faculty').value = ''; showLock(r.message); return; }
-  facSlots = r.success ? r.data : [];
+function renderDates() {
   const dates = [...new Set(facSlots.map(s => s.date))];
   $('bookDate').innerHTML = dates.length
     ? '<option value="">Select Date</option>' + dates.map(d => { const p = d.split('/'), day = new Date(p[2], p[1] - 1, p[0]).toLocaleDateString('en-IN', { weekday: 'short' }); return `<option value="${esc(d)}">${esc(d)} (${day})</option>`; }).join('')
     : '<option value="">No upcoming slots</option>';
   $('timeSlot').innerHTML = '<option value="">Select Date first</option>';
+}
+async function fetchSlots(force) {
+  const f = $('faculty').value; if (!f) return resetSlots();
+  const hit = slotCache[f];
+  if (force !== true && hit && Date.now() - hit.t < 60000) { facSlots = hit.d; renderDates(); return; }   // seen less than a minute ago: no server call
+  $('bookDate').innerHTML = '<option value="">Loading…</option>';
+  const r = await api('getSlots', { facName: f });
+  if ($('faculty').value !== f) return;
+  if (r.lock) { resetSlots(); $('faculty').value = ''; showLock(r.message); return; }
+  facSlots = r.success ? r.data : [];
+  if (r.success) slotCache[f] = { t: Date.now(), d: facSlots };
+  renderDates();
 }
 function fillTimes() {
   const d = $('bookDate').value;
@@ -1251,12 +1417,16 @@ async function handleBooking() {
   if (digits(data.phone).length !== 10) return alert('Enter a valid 10-digit phone number.');
   const r = await api('book', data);
   if (r.success) {
+    takeDash(r);
+    const cl = dash && dash.catLimits ? dash.catLimits[data.category] : null;
     $('succDate').innerText = data.date; $('succTime').innerText = data.time; $('succFac').innerText = data.faculty;
-    $('succGap').innerText = gapDays; $('succLink').innerText = linkBefore; $('bookingSuccessModal').style.display = 'flex';
-    $('query').value = ''; resetSlots(); $('faculty').value = ''; dash = null;
+    $('succGap').innerText = gapDays; $('succLink').innerText = linkBefore;
+    $('succLimit').innerText = cl != null ? cl : (dash ? dash.limit : 3); $('succLimitCat').innerText = cl != null ? ' in ' + data.category : '';
+    $('bookingSuccessModal').style.display = 'flex';
+    $('query').value = ''; resetSlots(); $('faculty').value = ''; delete slotCache[data.faculty];
     switchView('viewMySchedule', document.querySelectorAll('#studentMenus button')[1]);
   } else if (r.lock) { dash = null; showLock(r.message); }
-  else { alert('Booking Failed!\n' + r.message); if (data.faculty) await fetchSlots(); }
+  else { alert('Booking Failed!\n' + r.message); if (data.faculty) { delete slotCache[data.faculty]; await fetchSlots(true); } }
 }
 async function loadSchedule() {
   const d = await getDash(false); if (!d) return;
@@ -1369,8 +1539,9 @@ async function handleCancel() {
   if (!confirm('Cancel this session?')) return;
   const r = await api('cancel', { bookingId: id, reason: reason });
   alert(r.message);
-  if (r.success) $('cancelReason').value = '';
-  dash = null; await loadCancelDropdown(); await loadStudentData();
+  if (r.success) { $('cancelReason').value = ''; Object.keys(slotCache).forEach(k => delete slotCache[k]); takeDash(r); }   // the answer already carries the fresh dashboard
+  else dash = null;
+  await loadCancelDropdown(); await loadStudentData();
 }
 </script>
 </body>
